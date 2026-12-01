@@ -31,7 +31,7 @@ if (PROVIDERS.has(String(rawArgs[0] ?? '').toLowerCase())) rawArgs.shift();
 const argv = rawArgs;
 const flags = new Set(argv.filter((a) => a.startsWith('--')));
 // flag yang butuh nilai: nilai setelahnya jangan dianggap argumen posisional
-const VALUE_FLAGS = new Set(['--maks', '--channel', '--cat', '--session', '--cari']);
+const VALUE_FLAGS = new Set(['--maks', '--channel', '--cat', '--session', '--cari', '--kategori', '--sisir']);
 const args = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -442,7 +442,7 @@ const UI_CTX = {
   tsel: {
     hasSession: () => { try { return fs.existsSync(TSEL_SESSION_PATH); } catch { return false; } },
     login: tselLogin, verify: tselVerify, status: tselStatus, paket: tselPaket,
-    beli: tselBeli, info: tselInfo, voucher: tselVoucher, riwayat: tselRiwayat, poin: tselPoin,
+    beli: tselBeli, info: tselInfo, voucher: tselVoucher, riwayat: tselRiwayat, poin: tselPoin, reward: tselReward,
     logout: () => { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} },
   },
 };
@@ -684,6 +684,39 @@ async function tselPoin() {
   out({ ok: true, poin: p.loyalty_points ?? 0, hangus: h.poinExpireDate, riwayat: rows });
 }
 
+async function tselReward(halaman = 1, kata = '') {
+  const c = tselNeedSession();
+  const maks = flagValue('--maks') ? Number(flagValue('--maks')) : null;
+  const kat = flagValue('--kategori') || '';
+  const angka = (n) => Number(n ?? 0).toLocaleString('id-ID');
+  let r = await c.rewards(halaman, kat);
+  let list = r.list;
+  let jejak = `hal ${r.page}/${r.pageCount}`;
+
+  if (kata) list = list.filter((x) => String(x.title ?? '').toLowerCase().includes(kata.toLowerCase()));
+
+  // --maks: sisir beberapa halaman karena API mengurutkan dari poin terbesar
+  if (maks) {
+    const sapu = Math.max(1, Number(flagValue('--sisir') || 5));
+    const kumpul = list.filter((x) => Number(x.poin ?? 0) <= maks);
+    for (let p = halaman + 1; p <= Math.min(r.pageCount, halaman + sapu - 1); p++) {
+      const nx = await c.rewards(p, kat).catch(() => null);
+      if (!nx) break;
+      kumpul.push(...nx.list.filter((x) => Number(x.poin ?? 0) <= maks));
+    }
+    list = kumpul.sort((a, b) => Number(a.poin ?? 0) - Number(b.poin ?? 0)).slice(0, 20);
+    jejak = `${sapu} halaman disisir`;
+  }
+
+  line(C.bold('Katalog reward Telkomsel Poin') + C.dim(`  ${jejak}${kat ? ' · ' + kat : ''}${maks ? ' · ≤ ' + angka(maks) + ' poin' : ''}`));
+  if (!list.length) { line(C.dim('  Tidak ada yang cocok.')); return out({ ok: true, rewards: [] }); }
+  list.forEach((x, i) => {
+    line(`  ${String(i + 1).padStart(2)}. ${pad(String(x.title ?? '-').slice(0, 40), 41)} ${pad(angka(x.poin) + ' poin', 14)} ${C.dim(String(x.category ?? ''))}`);
+  });
+  line(C.dim('  halaman lain: nyx tsel reward <n> · filter: --maks N · --kategori <nama>'));
+  out({ ok: true, page: r.page, pageCount: r.pageCount, rewards: list });
+}
+
 async function tselRiwayat() {
   const c = tselNeedSession();
   const list = await c.history();
@@ -712,6 +745,7 @@ async function tselMain(command, args) {
     case 'info': await tselInfo(); break;
     case 'voucher': await tselVoucher(); break;
     case 'poin': await tselPoin(); break;
+    case 'reward': await tselReward(Number(args[0]) || 1, args[1] ?? ''); break;
     case 'riwayat': await tselRiwayat(); break;
     case 'beli': await tselBeli(args[0], args[1] || 'qris'); break;
     case 'logout': { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} line('Sesi tsel dihapus.'); break; }
@@ -725,6 +759,7 @@ async function tselMain(command, args) {
       line('  nyx tsel info             tier, LOS, ARPU');
       line('  nyx tsel voucher          voucher fisik (13 nominal)');
       line('  nyx tsel poin             poin + mutasi terakhir');
+      line('  nyx tsel reward [hal]     katalog reward poin --maks N --kategori X');
       line('  nyx tsel riwayat          riwayat transaksi');
       line('  nyx tsel beli <id>        beli paket (qris)');
       line('  nyx tsel logout           hapus sesi');
