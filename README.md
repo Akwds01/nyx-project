@@ -138,6 +138,20 @@ Isi `nyx-tsel.mjs`: client CIAM + tdw, perintah `login verify status profil info
 paket detail beli reward voucher game riwayat logout`, dan menu bernomor. Modul bima
 tidak ikut di dalamnya.
 
+## Struktur proyek
+
+Satu modul = satu set berkas, tidak dicampur:
+
+```
+lib/<modul>.mjs      client API
+cli-<modul>.mjs      perintah CLI modul itu
+build-<modul>.mjs    bundler → dist/nyx-<modul>.mjs
+dist/nyx-<modul>.mjs satu file siap pakai (mis. nyx-tsel.mjs)
+```
+
+`dist/nyx.mjs` adalah agregat semua modul + menu pilih modul. Aturan lengkapnya di
+[CONTRIBUTING.md](CONTRIBUTING.md#struktur-satu-modul-satu-berkas).
+
 ## Gist
 
 - **Source** (per modul, tidak digabung): https://gist.github.com/Akwds01/c416df9849aa1ea6831b67123f1d1684
