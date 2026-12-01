@@ -21,7 +21,7 @@ nyx tsel verify 123456       # simpan sesi di ~/.nyx/tsel-session.json
 nyx tsel status              # pulsa, masa aktif, poin, kuota per bucket
 nyx tsel paket               # penawaran (recommended/v2)
 nyx tsel detail <id>         # detail paket
-nyx tsel beli <id>           # pembelian (QRIS) — BELUM diuji di akun asli
+nyx tsel beli <id>           # QRIS: keluar order id + link gambar QR (berlaku 30 menit)
 nyx tsel logout
 ```
 
@@ -33,7 +33,7 @@ Status uji per 1 Des 2026, nomor 081225126143:
 | `status` (pulsa Rp0, aktif 21 Des 2026, poin 12.105 Gold, DATA 1.62 GB) | ✅ data asli |
 | `paket` (11 penawaran Super Seru) | ✅ data asli |
 | `detail` | ✅ data asli |
-| `beli` | ⚠️ belum dijalankan (transaksi nyata) |
+| `beli` (QRIS) | ✅ teruji: order Rp2.500 → QR Midtrans → dibayar → masa aktif 21 → **26 Des 2026** |
 
 Perbedaan dengan modul bima: Telkomsel memakai CIAM + token OAuth, bukan JWT + `x-imi-*`; kuota dibagi per *bucket* (DATA/VOICE/SMS/MONETARY), dan poin memakai Telkomsel Poin (bukan BonsTri).
 
