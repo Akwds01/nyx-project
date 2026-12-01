@@ -21,7 +21,7 @@
 // Flag: --json, --maks N
 
 import { BRAND, creditLine } from './lib/brand.mjs';
-import { cari, cariJenis, tangga, lagu, lirik, artis, album, genre, baru, terkait, mix, saran, YtmError } from './lib/ytm.mjs';
+import { cari, cariJenis, tangga, lagu, lirik, artis, album, genre, baru, terkait, mix, saran, playlist, jelajah, YtmError } from './lib/ytm.mjs';
 
 const argv = process.argv.slice(2);
 const ambilFlag = (nama, bawaan = null) => {
@@ -55,25 +55,21 @@ const bantuan = () => console.log(`
 ${BRAND.name} · ytm ${BRAND.tagline}
 ${garis('─')}
 
-  cari <kata>        cari lagu di YouTube Music
-  tangga             tangga lagu + daftar dari halaman charts
-  lagu <videoId>     detail satu lagu
-  lirik <videoId>    lirik lagu
-  artis <nama>       bio, lagu teratas, album
-  album <judul>      daftar lagu dalam album
-  genre [nama]      27 suasana/genre, atau isi satu genre
-  baru               rilis baru: album, single, video musik
-  terkait <videoId>  lagu terkait, playlist, artis serupa
-  mix <videoId>      radio 50 lagu dari satu lagu
+  cari <kata>        cari lagu          --jenis lagu|video|album|artis|playlist
   saran <kata>       saran pencarian
-  --jenis            filter pencarian: lagu|video|album|artis|playlist
-  --json             keluaran mentah
-  --maks N           batas hasil (bawaan 10)
+  lagu <videoId>     detail satu lagu
+  lirik <videoId>    lirik penuh
+  artis <nama>       bio + album + single + video
+  album <judul>      tracklist + durasi
+  playlist <id|url>  seluruh isi playlist
+  genre [nama]       27 suasana & genre, atau isi satu
+  jelajah            rilisan baru, genre, trending
+  baru               rilis baru album & single
+  terkait <videoId>  lagu terkait, playlist, artis serupa
+  mix <videoId>      radio 50 lagu
+  tangga             tangga lagu (wilayah koneksi)
 
-  Contoh:
-    node cli-ytm.mjs cari "frieren opening"
-    node cli-ytm.mjs tangga
-    node cli-ytm.mjs lagu M4-XU0a2hf0
+  --json   keluaran mentah      --maks N   batas hasil (bawaan 10)
 
   ${creditLine()}
 `);
@@ -224,6 +220,34 @@ const cmdSaran = async (kata) => {
   console.log(bingkai(`Saran untuk "${kata}"`, r.map((x) => ' ' + x)));
 };
 
+const cmdPlaylist = async (masukan) => {
+  const r = await playlist(masukan);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [` ${r.judul || r.browseId}`];
+  if (r.sub) baris.push(` ${r.sub}`);
+  baris.push(` ${r.jumlah} lagu`, '');
+  r.lagu.slice(0, 25).forEach((x, i) => {
+    const ket = [x.durasi, x.pemutaran].filter(Boolean).join(' · ');
+    baris.push(` ${String(i + 1).padStart(2)}. ${String(x.judul).slice(0, 40).padEnd(40)} ${ket}`);
+  });
+  if (r.jumlah > 25) baris.push(` … ${r.jumlah - 25} lagu lagi (pakai --json)`);
+  console.log(bingkai('Playlist · YouTube Music', baris));
+};
+
+const cmdJelajah = async () => {
+  const r = await jelajah();
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [];
+  for (const rak of r) {
+    baris.push(` ${rak.judul}`);
+    for (const it of rak.isi.slice(0, 7)) {
+      baris.push(`   ${String(it.judul || '').slice(0, 36).padEnd(36)} ${String(it.sub || it.artis || '').slice(0, 26)}`);
+    }
+    baris.push('');
+  }
+  console.log(bingkai('Jelajah · YouTube Music', baris.slice(0, -1)));
+};
+
 const cmdLagu = async (id) => {
   const r = await lagu(id);
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
@@ -253,6 +277,8 @@ const main = async () => {
     if (cmd === 'terkait' || cmd === 'related') return await cmdTerkait(sisa[1]);
     if (cmd === 'mix' || cmd === 'radio') return await cmdMix(sisa[1]);
     if (cmd === 'saran' || cmd === 'suggest') return await cmdSaran(sisa.slice(1).join(' '));
+    if (cmd === 'playlist' || cmd === 'pl') return await cmdPlaylist(sisa[1]);
+    if (cmd === 'jelajah' || cmd === 'explore') return await cmdJelajah();
     if (cmd === 'bantuan' || cmd === 'help') return bantuan();
     return await cmdCari(sisa.join(' '));
   } catch (err) {

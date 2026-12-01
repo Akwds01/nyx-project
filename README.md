@@ -132,6 +132,8 @@ node dist/nyx-ytm.mjs cari yoasobi --jenis album     # lagu|video|album|artis|pl
 node dist/nyx-ytm.mjs lirik M4-XU0a2hf0
 node dist/nyx-ytm.mjs artis yoasobi                  # bio, lagu teratas, album, single
 node dist/nyx-ytm.mjs album "E-SIDE 2"               # tracklist + durasi
+node dist/nyx-ytm.mjs playlist "VLPL…"      # seluruh isi playlist
+node dist/nyx-ytm.mjs jelajah               # rilisan baru, genre, trending
 node dist/nyx-ytm.mjs genre                 # 27 suasana & genre
 node dist/nyx-ytm.mjs genre Gaming          # isi satu genre
 node dist/nyx-ytm.mjs baru                  # rilis baru
