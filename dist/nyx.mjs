@@ -2071,7 +2071,11 @@ async function tselStatus() {
   const c = tselNeedSession();
   const d = await c.dashboard();
   const bal = d.balance ?? {};
-  const loy = d.loyalty?.profiles ?? {};
+  let loy = d.loyalty?.profiles ?? {};
+  // dashboard() memanggil 4 endpoint paralel; kadang loyalty balik kosong (rate limit).
+  if (!Number(loy.loyalty_points ?? 0)) {
+    try { loy = (await c.loyalty()).data?.profiles ?? loy; } catch {}
+  }
   const quotas = quotaListOf(d.quota ?? {});
 
   const tgl = (iso) => {

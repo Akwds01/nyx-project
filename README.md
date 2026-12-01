@@ -118,12 +118,34 @@ Installer memasang ke `%LOCALAPPDATA%\NYX\nyx.mjs` + shim `nyx.cmd` (alias `nusa
 nyx links     # salin link lengkap
 ```
 
+## Satu file per modul
+
+Tiap modul bisa dipakai sendiri-sendiri, tidak perlu digabung:
+
+| File | Isi | Ukuran |
+|---|---|---|
+`dist/nyx.mjs` | bima + tsel + menu pilih modul | 100 KB |
+`dist/nyx-tsel.mjs` | **khusus Telkomsel**, mandiri | 40 KB |
+
+Pakai yang tsel saja:
+
+```bash
+curl -fsSL https://gist.githubusercontent.com/Akwds01/6eea70b15ee824481339c5afd710ba8f/raw/nyx-tsel.mjs -o nyx-tsel.mjs
+node nyx-tsel.mjs status          # atau jalankan tanpa argumen untuk menu
+```
+
+Isi `nyx-tsel.mjs`: client CIAM + tdw, perintah `login verify status profil info poin
+paket detail beli reward voucher game riwayat logout`, dan menu bernomor. Modul bima
+tidak ikut di dalamnya.
+
 ## Gist
 
 - **Source** (per modul, tidak digabung): https://gist.github.com/Akwds01/c416df9849aa1ea6831b67123f1d1684
   berisi `cli.mjs`, `lib_bima.mjs`, `lib_tsel.mjs`, `lib_ui.mjs`, `lib_brand.mjs`, `build.mjs`
 - **Installer + bundel**: https://gist.github.com/Akwds01/26ea7a67d9a941099ce0f78a43faabcb
   berisi `install.sh`, `install.ps1`, `nyx.mjs` (hasil build), `README.md`
+- **Khusus Telkomsel (satu file)**: https://gist.github.com/Akwds01/6eea70b15ee824481339c5afd710ba8f
+  berisi `nyx-tsel.mjs`
 
 ## Lisensi
 
