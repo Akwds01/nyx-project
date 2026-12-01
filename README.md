@@ -130,8 +130,13 @@ Tiap modul bisa dipakai sendiri-sendiri, tidak perlu digabung:
 Pakai yang tsel saja:
 
 ```bash
-curl -fsSL https://gist.githubusercontent.com/Akwds01/6eea70b15ee824481339c5afd710ba8f/raw/nyx-tsel.mjs -o nyx-tsel.mjs
-node nyx-tsel.mjs status          # atau jalankan tanpa argumen untuk menu
+# Telkomsel
+curl -fsSL https://raw.githubusercontent.com/Akwds01/nyx-project/main/dist/nyx-tsel.mjs -o nyx-tsel.mjs
+node nyx-tsel.mjs status
+
+# Tri / IOH
+curl -fsSL https://raw.githubusercontent.com/Akwds01/nyx-project/main/dist/nyx-bima.mjs -o nyx-bima.mjs
+node nyx-bima.mjs status
 ```
 
 Isi `nyx-tsel.mjs`: client CIAM + tdw, perintah `login verify status profil info poin
