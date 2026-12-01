@@ -252,6 +252,120 @@ const lagu = async (videoId) => {
   return { videoId: id, judul, artis, durasi, album, url: `https://music.youtube.com/watch?v=${id}` };
 };
 
+/* ------------------------------------------------------ tambahan (kulik 2) */
+
+/** Kode filter pencarian yang dipakai web (base64 params). */
+const FILTER = Object.freeze({
+  lagu: 'EgWKAQIIAWoMEA4QChADEAQQCRAF',
+  video: 'EgWKAQIQAWoMEA4QChADEAQQCRAF',
+  album: 'EgWKAQIYAWoMEA4QChADEAQQCRAF',
+  artis: 'EgWKAQIgAWoMEA4QChADEAQQCRAF',
+  playlist: 'EgWKAQIoAWoMEA4QChADEAQQCRAF',
+});
+
+/** Pencarian dengan filter: lagu, video, album, artis, playlist. */
+const cariJenis = async (kata, jenis = 'lagu', { jumlah = 10 } = {}) => {
+  const q = String(kata || '').trim();
+  if (!q) throw new YtmError('Kata kunci kosong.', { code: 'BAD_INPUT' });
+  const params = FILTER[jenis];
+  if (!params) throw new YtmError(`Jenis harus salah satu: ${Object.keys(FILTER).join(', ')}`, { code: 'BAD_INPUT' });
+  const data = await panggil('search', { query: q, params });
+  const hasil = [];
+  for (const shelf of cariNode(data, 'musicShelfRenderer')) {
+    for (const item of shelf.contents || []) {
+      const r = item.musicResponsiveListItemRenderer;
+      if (!r) continue;
+      const be = r.navigationEndpoint?.browseEndpoint || {};
+      const baris = keBaris(r);
+      hasil.push({
+        ...baris,
+        browseId: be.browseId || null,
+        jenisHalaman: be.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType || null,
+      });
+    }
+  }
+  return hasil.slice(0, Math.min(Number(jumlah) || 10, 30));
+};
+
+/** Lirik: browseId diambil dari tab "Lirik" milik endpoint next. */
+const lirik = async (videoId) => {
+  const id = String(videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,}$/.test(id)) throw new YtmError('videoId tidak wajar.', { code: 'BAD_INPUT' });
+  const next = await panggil('next', { videoId: id });
+  let browseId = null;
+  let judul = null;
+  for (const v of cariNode(next, 'playlistPanelVideoRenderer')) {
+    if (!judul) judul = teksRuns(v.title);
+  }
+  for (const tab of cariNode(next, 'tabRenderer')) {
+    if (/lirik|lyric/i.test(tab.title || '')) {
+      browseId = tab.endpoint?.browseEndpoint?.browseId || null;
+      break;
+    }
+  }
+  if (!browseId) throw new YtmError('Lagu ini tidak punya lirik di YouTube Music.', { code: 'NO_LYRICS' });
+  const data = await panggil('browse', { browseId });
+  let teks = '';
+  for (const shelf of cariNode(data, 'musicDescriptionShelfRenderer')) {
+    teks = (shelf.description?.runs || []).map((r) => r.text).join('');
+    if (teks) break;
+  }
+  if (!teks.trim()) throw new YtmError('Lirik kosong.', { code: 'NO_LYRICS' });
+  return { videoId: id, judul, teks: teks.trim(), url: `https://music.youtube.com/watch?v=${id}` };
+};
+
+/** Halaman artis: bio, lagu teratas, album, single, video. */
+const artis = async (kata) => {
+  const hasil = await cariJenis(kata, 'artis', { jumlah: 1 });
+  if (!hasil.length) throw new YtmError(`Artis tidak ketemu: ${kata}`, { code: 'NOT_FOUND' });
+  const utama = hasil[0];
+  const data = await panggil('browse', { browseId: utama.browseId });
+  const rak = [];
+  const tambah = (judul, isi) => { if (isi.length) rak.push({ judul, isi }); };
+
+  for (const c of cariNode(data, 'musicCarouselShelfRenderer')) {
+    const judul = teksRuns(c.header?.musicCarouselShelfBasicHeaderRenderer?.title) || 'Lainnya';
+    const isi = [];
+    for (const it of c.contents || []) {
+      const dua = it.musicTwoRowItemRenderer;
+      const satu = it.musicResponsiveListItemRenderer;
+      if (dua) isi.push({ judul: teksRuns(dua.title), sub: teksRuns(dua.subtitle) });
+      else if (satu) isi.push(keBaris(satu));
+    }
+    tambah(judul, isi);
+  }
+  for (const s of cariNode(data, 'musicShelfRenderer')) {
+    const isi = (s.contents || []).map((it) => it.musicResponsiveListItemRenderer).filter(Boolean).map(keBaris);
+    tambah(teksRuns(s.title) || 'Lagu', isi);
+  }
+  let bio = null;
+  for (const d of cariNode(data, 'musicDescriptionShelfRenderer')) {
+    bio = (d.description?.runs || []).map((r) => r.text).join('');
+    if (bio) break;
+  }
+  return { nama: utama.judul, artis: utama.artis, browseId: utama.browseId, bio, rak };
+};
+
+/** Halaman album atau single: judul, tahun, daftar lagu. */
+const album = async (kata) => {
+  const hasil = await cariJenis(kata, 'album', { jumlah: 1 });
+  if (!hasil.length) throw new YtmError(`Album tidak ketemu: ${kata}`, { code: 'NOT_FOUND' });
+  const utama = hasil[0];
+  const data = await panggil('browse', { browseId: utama.browseId });
+  let judul = utama.judul, sub = null;
+  for (const h of cariNode(data, 'musicResponsiveHeaderRenderer')) {
+    judul = teksRuns(h.title) || judul;
+    sub = (h.subtitle?.runs || []).map((r) => r.text).join('') || sub;
+    break;
+  }
+  const lagu = [];
+  for (const r of cariNode(data, 'musicResponsiveListItemRenderer')) {
+    const b = keBaris(r);
+    if (b.judul) lagu.push(b);
+  }
+  return { judul, sub, browseId: utama.browseId, jumlah: lagu.length, lagu };
+};
+
 
 /* ============================ CLI ============================ */
 // NYX PROJECT — CLI modul ytm (YouTube Music)
@@ -263,6 +377,9 @@ const lagu = async (videoId) => {
 //   cari <kata>        cari lagu
 //   tangga             tangga lagu dan daftar dari halaman charts
 //   lagu <videoId>     detail satu lagu
+//   lirik <videoId>    lirik lagu
+//   artis <nama>       bio, lagu teratas, album
+//   album <judul>      daftar lagu dalam album
 //   bantuan            menu ini
 //
 // Flag: --json, --maks N
@@ -303,6 +420,10 @@ ${garis('─')}
   cari <kata>        cari lagu di YouTube Music
   tangga             tangga lagu + daftar dari halaman charts
   lagu <videoId>     detail satu lagu
+  lirik <videoId>    lirik lagu
+  artis <nama>       bio, lagu teratas, album
+  album <judul>      daftar lagu dalam album
+  --jenis            filter pencarian: lagu|video|album|artis|playlist
   --json             keluaran mentah
   --maks N           batas hasil (bawaan 10)
 
@@ -315,7 +436,8 @@ ${garis('─')}
 `);
 
 const cmdCari = async (kata) => {
-  const r = await cari(kata, { jumlah: MAKS });
+  const jenis = String(ambilFlag('jenis', 'lagu')).toLowerCase();
+  const r = jenis && jenis !== 'lagu' ? await cariJenis(kata, jenis, { jumlah: MAKS }) : await cari(kata, { jumlah: MAKS });
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
   if (!r.length) return console.log(`Tidak ada hasil untuk "${kata}".`);
   const baris = [];
@@ -344,6 +466,56 @@ const cmdTangga = async () => {
   console.log(bingkai('Tangga lagu — YouTube Music ID', baris.slice(0, -1)));
 };
 
+const cmdLirik = async (id) => {
+  const r = await lirik(id);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [` ${r.judul || r.videoId}`, garis('·')];
+  for (const l of r.teks.split('\n')) baris.push(' ' + l.slice(0, W - 2));
+  console.log(bingkai('Lirik · YouTube Music', baris));
+};
+
+const cmdArtis = async (nama) => {
+  const r = await artis(nama);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [` ${r.nama}`];
+  if (r.bio) {
+    baris.push('');
+    const bio = r.bio.replace(/\s+/g, ' ').trim();
+    baris.push(...wrap(bio, W - 3).slice(0, 5).map((l) => ' ' + l));
+  }
+  for (const rak of r.rak.slice(0, 4)) {
+    baris.push('', ` ${rak.judul}`);
+    for (const it of rak.isi.slice(0, 5)) {
+      const ket = it.sub || it.artis || '';
+      baris.push(`   ${String(it.judul || '').slice(0, 34).padEnd(34)} ${String(ket).slice(0, 30)}`);
+    }
+  }
+  console.log(bingkai('Artis · YouTube Music', baris));
+};
+
+const cmdAlbum = async (judul) => {
+  const r = await album(judul);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [` ${r.judul}${r.sub ? '  ·  ' + r.sub : ''}`, ''];
+  r.lagu.slice(0, 20).forEach((x, i) => {
+    const ket = [x.durasi, x.pemutaran].filter(Boolean).join(' · ');
+    baris.push(` ${String(i + 1).padStart(2)}. ${String(x.judul).slice(0, 40).padEnd(40)} ${ket}`);
+  });
+  console.log(bingkai(`Album · ${r.jumlah} lagu`, baris));
+};
+
+const wrap = (teks, lebar) => {
+  const kata = String(teks).split(/\s+/);
+  const hasil = [];
+  let baris = '';
+  for (const k of kata) {
+    if ((baris + ' ' + k).trim().length > lebar) { if (baris) hasil.push(baris.trim()); baris = k; }
+    else baris += ' ' + k;
+  }
+  if (baris.trim()) hasil.push(baris.trim());
+  return hasil;
+};
+
 const cmdLagu = async (id) => {
   const r = await lagu(id);
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
@@ -365,6 +537,9 @@ const main = async () => {
     if (cmd === 'cari' || cmd === 'search') return await cmdCari(sisa.slice(1).join(' '));
     if (cmd === 'tangga' || cmd === 'charts') return await cmdTangga();
     if (cmd === 'lagu' || cmd === 'song') return await cmdLagu(sisa[1]);
+    if (cmd === 'lirik' || cmd === 'lyrics') return await cmdLirik(sisa[1]);
+    if (cmd === 'artis' || cmd === 'artist') return await cmdArtis(sisa.slice(1).join(' '));
+    if (cmd === 'album') return await cmdAlbum(sisa.slice(1).join(' '));
     if (cmd === 'bantuan' || cmd === 'help') return bantuan();
     return await cmdCari(sisa.join(' '));
   } catch (err) {

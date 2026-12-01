@@ -128,6 +128,10 @@ YouTube Music tanpa login dan tanpa OAuth. Halaman publiknya membawa `INNERTUBE_
 
 ```bash
 node dist/nyx-ytm.mjs cari "frieren opening"
+node dist/nyx-ytm.mjs cari yoasobi --jenis album     # lagu|video|album|artis|playlist
+node dist/nyx-ytm.mjs lirik M4-XU0a2hf0
+node dist/nyx-ytm.mjs artis yoasobi                  # bio, lagu teratas, album, single
+node dist/nyx-ytm.mjs album "E-SIDE 2"               # tracklist + durasi
 node dist/nyx-ytm.mjs tangga
 node dist/nyx-ytm.mjs lagu M4-XU0a2hf0
 ```
