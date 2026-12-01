@@ -124,10 +124,11 @@ Tiap modul bisa dipakai sendiri-sendiri, tidak perlu digabung:
 
 | File | Isi | Ukuran |
 |---|---|---|
-`dist/nyx.mjs` | bima + tsel + menu pilih modul | 100 KB |
+`dist/nyx-bima.mjs` | **khusus bima (Tri/IOH)**, mandiri | 69 KB |
 `dist/nyx-tsel.mjs` | **khusus Telkomsel**, mandiri | 40 KB |
+`dist/nyx.mjs` | keduanya + menu pilih modul (agregat) | 100 KB |
 
-Pakai yang tsel saja:
+Pakai yang kamu butuhkan:
 
 ```bash
 # Telkomsel
