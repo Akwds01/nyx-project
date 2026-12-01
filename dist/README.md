@@ -1,0 +1,385 @@
+# NYX PROJECT — terminal toolkit
+
+Toolkit terminal untuk layanan seluler. Modul pertama: **bima** (Tri / IOH) — cek pulsa/kuota, katalog paket, **beli via QRIS**, paket darurat.
+
+Satu brand dengan **NYX** (bot WhatsApp) — semua tooling pribadi berkumpul di sini.
+
+```bash
+nyx status               # modul default (bima)
+nyx bima status          # eksplisit; `nyx status` / `nusa status` juga jalan
+```
+
+Menambah operator baru = menambah satu modul di `lib/` (mis. `lib/tsel.mjs`) lalu daftarkan di dispatch — nama perintah, banner, dan installer tidak perlu diubah.
+
+## Kredit
+
+`nyx about` menampilkan ini di terminal:
+
+```
+┌─ NYX PROJECT ─────────────────────────────────────┐
+│ Versi                                        1.0.0 │
+│ Author                                Akwila Dimas │
+│ GitHub                          github.com/Akwds01 │
+│ WhatsApp   whatsapp.com/channe…/0029VbEMMAQHbFUzKK │
+│ Telegram ch                     t.me/nyx_projectss │
+│ Telegram                         t.me/NYX_PROJECTS │
+├─ Modul ───────────────────────────────────────────┤
+│ bima                                     Tri / IOH │
+│ tsel · im3                                 rencana │
+├─ Sumber & referensi ──────────────────────────────┤
+│ • vermaysha/bima-plus                              │
+│   github.com/vermaysha/bima-plus                   │
+│ • 0xtbug/telbot                                    │
+│   github.com/0xtbug/telbot                         │
+│ • Najihh/EnQuota                                   │
+│   github.com/Najihh/EnQuota                        │
+│ • gist myIM3 (ayashiiiyo)                          │
+│   gist.github.com/ayashiiiyo/e2561dddd66e1259…     │
+└───────────────────────────────────────────────────┘
+  Salin link lengkap: nyx links
+```
+
+Semua kredit terpusat di **`lib/brand.mjs`** — ubah di sana (atau lewat env `NYX_WA` / `NYX_TG` / `NYX_TG_PERSONAL`), lalu `node build.mjs` untuk memperbarui bundel. Nama author bisa diganti lewat `NYX_AUTHOR`, GitHub lewat `NYX_GITHUB`.
+
+## Kontak & channel
+
+| | |
+|---|---|
+| WhatsApp channel | https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y |
+| Telegram channel | https://t.me/nyx_projectss |
+| Telegram (kontak) | https://t.me/NYX_PROJECTS |
+| GitHub | https://github.com/Akwds01 |
+
+```bash
+nyx links     # salin link lengkap
+```
+
+## Lisensi
+
+**MIT** — bebas dipakai, diubah, dibagikan, termasuk komersial, asalkan notice hak cipta disertakan. Lihat `LICENSE`.
+
+```text
+Copyright (c) 2026 Akwila Dimas (NYX PROJECT)
+```
+
+Lisensi menutupi **kode** proyek ini. API operator tetap milik IOH; pemakaian endpoint internal ada di luar ketentuan layanan resmi mereka, jadi risiko ditanggung pengguna.
+
+## Modul
+
+| Modul | Operator | Status |
+|---|---|---|
+| `bima` | Tri / Indosat Ooredoo Hutchison | ✅ aktif |
+| `tsel` | Telkomsel (MyTelkomsel) | rencana — client riset sudah ada (`/root/telco/mytelkomsel.mjs`) |
+| `im3` | Indosat (myIM3) | rencana — client riset sudah ada (`~/.hermes/.../myim3.mjs`) |
+
+Node 18+, tanpa dependency. Sudah diuji pada Bima+ **5.18.0** dengan nomor Tri sungguhan.
+
+## Pasang
+
+```bash
+cd /root/bima-cli
+ln -sf /root/bima-cli/bin/nyx /usr/local/bin/nyx   # opsional
+```
+
+Sesi tersimpan di `~/.nyx/session.json` (mode 600). Jangan dibagikan — isinya token akun.
+
+## Mulai
+
+```bash
+nyx login 089612345678      # kirim OTP
+nyx verify 123456           # verifikasi, sesi tersimpan
+nyx status                  # pulsa, kuota, paket aktif, poin
+```
+
+### Menelusuri paket (penting)
+
+Katalog kategori 31 berisi **118 entri → 72 paket unik** (banyak varian GB/hari dengan kode berbeda). Di menu 2/3:
+
+| Ketik | Arti |
+|---|---|
+| `n` / `p` | halaman berikutnya / sebelumnya (12 per halaman) |
+| `s<kata>` | cari nama, mis. `s16gb` → semua paket 16GB |
+| `k` | ganti kategori: 1 Data · 2 Hiburan · 3 Telp/SMS · 4 Roaming |
+| nomor | lihat detail (menu 2) / beli (menu 3) |
+| `0` | kembali |
+
+Versi perintah langsung:
+
+```bash
+nyx paket 31 --semua          # semua 72 paket, urut termurah
+nyx paket 31 --maks 20000     # hanya ≤ Rp20.000
+nyx paket 31 16gb             # cari "16gb"
+nyx paket 32                  # kategori Hiburan
+```
+
+Pilihannya terasa sedikit karena mayoritas katalog adalah **varian masa aktif** dari paket yang sama (7GB ada di 2 hari Rp13.000 dan 3 hari Rp15.000), ditambah paket AON lama yang masih aktif sampai 2027.
+
+## Kartu ringkasan (`nyx status` / menu 1)
+
+```
+┌─ 089612345678 ────────────────────────────────────┐
+│ Tri · PREPAID                        4 paket aktif │
+│ Masa aktif                             17 Sep 2036 │
+│ Masa tenggang                          17 Oct 2036 │
+│ Pulsa                                      Rp2.113 │
+│ BonsTri        300 poin · Classic · exp 31-12-2026 │
+├─ Kuota ───────────────────────────────────────────┤
+│ Sisa total                    2.49 GB dari 4.49 GB │
+│ Terpakai                                      2 GB │
+├─ Rincian paket ───────────────────────────────────┤
+│ • AON 2+2GB                        s.d. 22.08.2027 │
+│     Kuota Utama                         0 B / 2 GB │
+│ • Kuota Spesial                    s.d. 04.12.2026 │
+│     Bonus Kuota Utama              500 MB / 500 MB │
+│ • Happy Paket Darurat 2GB 2 Hari   s.d. 02.12.2026 │
+│     Kuota Pinjaman Utama               2 GB / 2 GB │
+│ • PACUAN MAX 1GB C2017             s.d. 17.09.2036 │
+│     SOSPrincipal                       2 GB / 2 GB │
+│     SOSFee                         819 MB / 819 MB │
+├─ Catatan ─────────────────────────────────────────┤
+│ ⚠ Layanan Darurat                   belum dilunasi │
+└───────────────────────────────────────────────────┘
+```
+
+Sumber data: `/dashboard/get/v4` → `prepaidinfo`, `summary.data`, `packdata.packageslist[].Quotas`, `emergencyCredit.ecDetails`, `bonstriDetails`, plus `/lms/bonstri/pointstatus` untuk poin.
+
+## Isi lengkap akun ini (inventaris)
+
+| Jenis | Jumlah | Akses |
+|---|---|---|
+| Paket dari 24 kategori | **92 paket unik** | `nyx kategori` → `nyx paket <id>` |
+| Penawaran personal + CVM (diskon) | **8** | `nyx promo` (menu 10) |
+| Paket darurat (SOS) | **4** | `nyx darurat` |
+| Reward BonsTri | **30** | `nyx reward` (tukar masih diblokir server) |
+
+Tidak tersedia untuk nomor ini (kategori kosong / endpoint 404): Movies, Permainan, Fun Services, bima TV, Comic, Vouchers, Tebus, Shopping, serta kategori roaming versi Indonesia (pakai versi Kikida yang berisi).
+
+Catatan: **Pasti Murah** tidak muncul di katalog kategori, tapi ada sebagai penawaran CVM (`nyx promo` → 6GB 14 Hari Rp27.000, family "Pasti Murah").
+
+## Semua kategori yang benar-benar berisi (nomor 089612345678)
+
+CMS punya 106 subkategori, **24 berisi paket** untuk nomor ini:
+
+| Kategori | id | Paket | Isi |
+|---|---|---|---|
+| Happy Daily / Harian | 2383 | 18 | 10GB Rp10.000, 7GB Rp13.000, … |
+| Happy Bulanan | 2355 | 20 | 7GB Rp45.000, 11GB Rp50.000, … |
+| **ISTIMEWA** | 281 | 4 | 50GB Rp100.000 · 80GB Rp125.000 · 120+120GB Rp150.000 · 150+150GB Rp200.000 |
+| **Happy 5G** | 2453 | 7 | 12GB(9+3 5G) Rp15.000 · 25GB(18+7) Rp25.000 · 125GB(90+35) Rp160.000 |
+| **AlwaysOn** | 2293 | 3 | 5GB/365hr Rp34.000 · 18GB Rp79.000 · 26GB Rp94.000 |
+| Roaming (Singapore, Malaysia, Japan, China, Taiwan, dst) | 2420–2437 | 2 tiap negara | — |
+| Tri Ibadah | 2464 | 8 | paket ibadah/umroh |
+
+Kategori kosong untuk nomor ini: Pasti Murah, Spesial di Kotamu, NTB & NTT, HiFi Air, Happy Fuel, H3RO, Pesta Bola, Promo Shopeepay, Hiburan (Movies/Permainan/Fun Services), Vouchers, Rewards.
+
+Jumlah paket dihitung sekali lalu di-cache 24 jam di `~/.nyx/categories-<nomor>.json` (hapus atau `nyx kategori --refresh` untuk hitung ulang).
+
+## Subkategori (Pasti Murah, Happy Harian, Happy Bulanan, dst)
+
+Ternyata **ada di API**: `/appinit/all/categories` mengembalikan pohon kategori lengkap (172 subkategori), dan tiap subkategori punya `apiurl` sendiri → `/packages/getpackagelist?catid=<id>`.
+
+| Subkategori | id | Untuk nomor ini |
+|---|---|---|
+| Pasti Murah | 2246 | 0 (kosong) |
+| Happy Harian | 2383 | **18 paket** ✓ |
+| Happy Bulanan | 2355 | **20 paket** ✓ |
+| Happy 5G | 2447 | kosong (butuh 5G eligible) |
+| AlwaysOn | 2168 | kosong (AON sudah aktif s.d. 2027) |
+| Spesial di Kotamu | 2258 | kosong (per wilayah) |
+| HiFi Air / Happy Fuel / H3RO / Pesta Bola / Promo Shopeepay | 2403 / 2479 / 2480 / 2478 / 2470 | kosong |
+
+```bash
+nyx paket               # daftar subkategori + jumlah paket (default, seperti tab di app)
+nyx kategori            # sama, plus grup Hiburan/Roaming/Telepon
+nyx paket 2383          # Happy Harian (18 paket)
+nyx paket 2355 --semua  # Happy Bulanan, semua
+```
+
+Di menu interaktif, menu **2** dan **3** sekarang **langsung menampilkan daftar subkategori** dengan jumlah paketnya (persis tab di aplikasi). Ketik `a` untuk semua paket datar, `g` untuk pindah grup.
+
+Di menu interaktif: tekan **k** pada menu 2/3 → muncul daftar subkategori bernomor.
+
+Catatan: subkategori yang kosong biasanya karena eligibility nomor (segmen/region), paket sejenis masih aktif, atau butuh perangkat 5G.
+
+## Mode interaktif (tanpa hafal perintah)
+
+Jalankan `nyx` tanpa argumen — banner ASCII NYX muncul, lalu:
+
+- kalau belum ada sesi → diminta nomor Tri + kode OTP
+- kalau sesi sudah ada → langsung masuk menu
+
+```
+  ███╗   ██╗██╗   ██╗██╗  ██╗
+  ████╗  ██║╚██╗ ██╔╝╚██╗██╔╝
+  ██╔██╗ ██║ ╚████╔╝  ╚███╔╝
+  ██║╚██╗██║  ╚██╔╝   ██╔██╗
+  ██║ ╚████║   ██║   ██╔╝ ██╗
+  ╚═╝  ╚═══╝   ╚═╝   ╚═╝  ╚═╝
+   NYX PROJECT  ·  terminal toolkit
+   modul: bima (Tri/IOH)  ·  tsel  ·  im3 — segera
+   by Akwila Dimas · github.com/Akwds01 · t.me/nyx_projectss
+   sumber: vermaysha/bima-plus, 0xtbug/telbot, Najihh/EnQuota, gist myIM3 (ayashiiiyo)
+   detail: nyx about  ·  link: nyx links
+
+  ✓ Sesi aktif: 089612345678
+    pulsa Rp2.113 · 4 paket aktif
+
+  ── Menu ──
+   1. Ringkasan akun (pulsa, kuota, paket)
+   2. Katalog paket
+   3. Beli paket (QRIS)
+   4. Tagihan QRIS pending
+   5. Paket darurat (SOS)
+   6. BonsTri & reward
+   7. Notifikasi
+   8. Riwayat transaksi
+   9. Ganti nomor / login ulang
+  10. Promo personal (diskon)
+  11. Tentang NYX (author, sumber)
+   0. Keluar
+```
+
+Menu 3 langsung memandu: pilih nomor paket → konfirmasi → tagihan QRIS dibuat dan link gambar QR muncul. Menu 5 memandu aktivasi paket darurat. Semua perintah non-interaktif tetap tersedia (`nyx status`, `nyx beli 2657`, dst).
+
+## Perintah
+
+| Perintah | Fungsi |
+|---|---|
+| `login <nomor>` / `verify <otp>` | Login sekali, sesi disimpan |
+| `status` | Pulsa, paket aktif, sisa kuota, poin |
+| `poin` | BonsTri: poin, tier, tanggal hangus |
+| `reward [maks]` | Daftar reward yang bisa ditukar (mis. `reward 300`) |
+| `paket [catid]` | Katalog: 31 Data, 32 Hiburan, 33 Telp/SMS, 34 Roaming |
+| `detail <kode>` | Detail paket + channel bayar |
+| `beli <kode> [channel]` | **Buat tagihan QRIS** → tampil gambar QR + payload |
+| `qris` | Tagihan QRIS yang masih pending |
+| `darurat` | Paket darurat (SOS) yang bisa dipakai tanpa pulsa |
+| `darurat-beli <kode\|nomor>` | Aktifkan paket darurat |
+| `notif` / `riwayat` | Notifikasi & riwayat transaksi |
+
+Opsi: `--json` (output mesin, untuk skrip), `--dry` (tampilkan payload tanpa mengirim).
+
+## Contoh alur beli kuota
+
+```bash
+nyx paket 31                 # lihat kode paket
+nyx detail 2657              # 10GB / 1 hari / Rp10.000
+nyx beli 2657                # → QR + link gambar, berlaku 10 menit
+nyx qris                     # ambil ulang QR kalau lupa
+```
+
+Buka link QR di HP → screenshot → bayar dari e-wallet/m-banking (menu "Scan QRIS" → galeri).
+Setelah dibayar, paket aktif otomatis. Kalau tidak dibayar, tagihan hangus sendiri dan **tidak ada saldo terpotong**.
+
+## Paket darurat (pulsa kurang)
+
+```bash
+nyx darurat                  # 4 pilihan: 250MB/1hr Rp350 … 2GB/2hr Rp2.867
+nyx darurat-beli 1           # aktifkan (biaya ditagih menyusul)
+nyx status                   # cek kuota masuk
+```
+
+Biaya darurat **tidak** dipotong dari pulsa saat itu — ditagih pada pemakaian berikutnya.
+
+## Arsitektur
+
+```
+bima-cli/
+├── cli.mjs            # antarmuka perintah
+├── lib/bima.mjs       # client API (auth, katalog, QRIS, SOS, rewards)
+├── bin/bima           # wrapper bash
+└── README.md
+```
+
+`lib/bima.mjs` bisa dipakai sebagai modul:
+
+```js
+import { BimaClient, loadSession, rupiah } from './lib/bima.mjs';
+
+const c = BimaClient.fromSession(loadSession());
+const d = await c.dashboard();
+console.log('Pulsa:', rupiah(d.data.prepaidinfo.balance));
+
+const order = await c.buyQris({ pvrCode: '2657', keyword: 'MAU H10GB1DT0426', packageName: '10GB', price: 10000, validity: '1' });
+console.log(order.imageUrl);
+```
+
+## Pasang sekali jalan (1 baris)
+
+```bash
+curl -fsSL https://gist.github.com/Akwds01/26ea7a67d9a941099ce0f78a43faabcb/raw/install.sh | bash
+```
+
+Gist publik: https://gist.github.com/Akwds01/26ea7a67d9a941099ce0f78a43faabcb
+
+Skrip itu: cek Node ≥18 → tulis `~/.nyx/nyx.mjs` → buat perintah `nyx` (alias `nusa`, `bima`, `tri`). Tanpa root, tanpa npm, tanpa clone.
+
+Untuk versi permanen, simpan sendiri berkas installer-nya:
+
+```bash
+# di mesin yang punya folder proyek ini:
+bash dist/install.sh            # pasang lokal
+# atau unggah dist/install.sh ke Gist/Repo-mu, lalu bagikan:
+#   curl -fsSL https://gist.githubusercontent.com/<user>/<id>/raw/install.sh | bash
+```
+
+Installer berisi **kode saja** (termasuk kunci API level-aplikasi seperti APK), **tidak** berisi token akun. Token tersimpan lokal setelah `bima login`.
+
+## Dipakai orang lain
+
+Butuh **Node.js 18+** saja — tanpa npm install, tanpa curl. Tiga cara:
+
+| Cara | Perintah | Catatan |
+|---|---|---|
+| Paling gampang | `bash install.sh` | pasang symlink `bima` di `~/.local/bin` |
+| Manual | `node cli.mjs status` | langsung jalan dari folder |
+| Via modul | `import { BimaClient } from './lib/bima.mjs'` | untuk dipakai di skrip lain |
+
+**Multi-akun:** arahkan variabel `BIMA_SESSION` ke file berbeda.
+
+```bash
+BIMA_SESSION=~/.nyx/budi.json bima login 08123456789
+BIMA_SESSION=~/.nyx/budi.json bima status
+```
+
+**Kalau orangnya lebih suka curl:** tidak perlu menghitung signature manual — CLI bisa mencetak perintah curl yang sudah ditandatangani (header + body siap pakai).
+
+```bash
+nyx api /profile/get '{}' --curl     # curl untuk endpoint apa pun
+nyx beli 2657 --curl                 # curl untuk membuat tagihan QRIS
+```
+
+**Endpoint bebas** (power user / debugging):
+
+```bash
+nyx api /dashboard/get/v4 '{}'
+nyx api /packages/getpackage '{"servicename":"GET PACKAGE","PVR_CODE":"2657","cvmtype":0}'
+nyx api /lms/bonstri/pointstatus '{}' --json
+```
+
+**Variabel lingkungan yang didukung:**
+
+| Variabel | Default | Guna |
+|---|---|---|
+| `BIMA_SESSION` | `~/.nyx/session.json` | lokasi file sesi (multi-akun) |
+| `BIMA_CHANNEL` | `BIMA` | `BIMA` (app) / `PORTAL` (web) |
+| `BIMA_APP_VERSION` | `5.18.0` | versi app yang dilaporkan |
+| `BIMA_OS` | `Android` | OS yang dilaporkan di header |
+| `BIMA_TIMEOUT_MS` | `30000` | timeout request |
+| `BIMA_BASE_URL` | `https://bimaplus-api.ioh.co.id/api/v2` | override host |
+
+## Catatan teknis (ringkas)
+
+- Base: `https://bimaplus-api.ioh.co.id/api/v2`, header `X-IMI-CHANNEL: BIMA`, `X-IMI-APPVERSION: 5.18.0`.
+- Body endpoint ESB/activate/SOS wajib **AES-256-GCM** (key/IV tertanam di `lib/bima.mjs`), Base64 tanpa wrap.
+- Tagihan QRIS: `POST /esb/initiatepayment/v5`, wajib menyertakan `due`, `duedate`, `balancereceive`, `quota`, `packvalidity`.
+- Satu tagihan pending per nomor — tagihan baru ditolak (`10019`) sampai yang lama dibayar/hangus.
+- `status:"0"` + `code:"10159"` pada aktivasi = **sukses**, bukan gagal.
+- Endpoint mati di 5.18.0: `/esb/paymentchannels`, `/usages/history`, `/p2p/getpackageslist`.
+- Tukar poin (`/lms/redeem`) saat ini ditolak server (`90079 External API Failed` dari LMS partner).
+
+Dokumentasi riset lengkap: `/root/telco/FINDINGS.md`. APK sumber: `/root/projects/bima/apk/`.
+
+## Peringatan
+
+Ini memakai API internal aplikasi resmi — di luar Ketentuan Layanan operator. Token = kunci akun; jangan bagikan sesi. Pembelian lewat `beli`/`darurat-beli` adalah transaksi nyata: QRIS harus dibayar, paket darurat menimbulkan tagihan menyusul.
