@@ -272,7 +272,7 @@ async function doAbout() {
   line(row('Telegram', BRAND.telegramPersonal ? fit(BRAND.telegramPersonal.replace(/^https?:\/\//, ''), W - 2 - 'Telegram'.length - 2) : '— belum diisi'));
   line(sep('Modul'));
   line(row('bima', 'Tri / IOH'));
-  line(row('tsel · im3', 'rencana'));
+  line(row('tsel', 'aktif · Telkomsel'));
   line(sep('Sumber & referensi'));
   for (const [nama, url] of BRAND.refs) {
     const u = url.replace(/^https?:\/\//, '');
