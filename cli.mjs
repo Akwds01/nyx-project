@@ -439,6 +439,12 @@ async function doApi(endpoint, jsonText) {
 const UI_CTX = {
   C, pad, rupiah, localMsisdn, BimaClient, loadSession, saveSession,
   balanceOf, activePackagesOf, quotasOf, catalogOf, rewardsOf, ENDPOINTS, statusCard, BRAND, creditLine, PLAIN,
+  tsel: {
+    hasSession: () => { try { return fs.existsSync(TSEL_SESSION_PATH); } catch { return false; } },
+    login: tselLogin, verify: tselVerify, status: tselStatus, paket: tselPaket,
+    beli: tselBeli, info: tselInfo, voucher: tselVoucher, riwayat: tselRiwayat,
+    logout: () => { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} },
+  },
 };
 
 
@@ -632,6 +638,51 @@ async function tselBeli(id, method = 'qris') {
   out({ ok, order: x });
 }
 
+async function tselInfo() {
+  const c = tselNeedSession();
+  const d = await c.info();
+  const tier = d.profile_tier ?? '-';
+  const los = Number(d.profile_los ?? 0);
+  const arpu = Number(d.profile_arpu ?? 0);
+  const W = 44;
+  const vlen = (t) => String(t).replace(/\x1b\[[0-9;]*m/g, '').length;
+  const row = (l) => `${BOX.v} ${l}${' '.repeat(Math.max(1, W - 2 - vlen(l)))} ${BOX.v}`;
+  const judul = `Pelanggan · ${localMsisdn(c.msisdn)}`;
+  line(`${BOX.tl}${BOX.h} ${judul} ${BOX.h.repeat(Math.max(1, W - judul.length - 3))}${BOX.tr}`);
+  line(row('Tier        ' + tier));
+  line(row('LOS         ' + los + ' hari sejak aktivasi'));
+  line(row('ARPU        ' + rupiah(arpu) + ' / bulan'));
+  line(`${BOX.bl}${BOX.h.repeat(W - 1)}${BOX.br}`);
+  out({ ok: true, msisdn: c.msisdn, tier, los, arpu });
+}
+
+async function tselVoucher() {
+  const c = tselNeedSession();
+  const list = await c.vouchers();
+  line(C.bold(`Voucher fisik (${list.length})`) + C.dim('  harga jual gerai'));
+  list.forEach((v) => line(`  ${pad(String(v.id), 3)} ${pad(v.name, 20)} ${pad(rupiah(v.cost), 11)} ${pad(String(v.validity ?? '') + ' hari', 9)} ${C.dim(v.points + ' poin')}`));
+  line(C.dim('  Beli lewat aplikasi MyTelkomsel atau gerai.'));
+  out({ ok: true, vouchers: list });
+}
+
+async function tselRiwayat() {
+  const c = tselNeedSession();
+  const list = await c.history();
+  if (!list.length) {
+    line(C.dim('Belum ada transaksi tercatat di server untuk nomor ini.'));
+    return out({ ok: true, msisdn: c.msisdn, transactions: [] });
+  }
+  line(C.bold(`Riwayat transaksi (${list.length})`));
+  for (const t of list) {
+    const tgl = t.date ?? t.createdAt ?? t.transactionDate ?? t.datetime ?? '';
+    const nama = t.name ?? t.productname ?? t.productName ?? t.title ?? '-';
+    const nilai = Number(t.amount ?? t.price ?? t.total ?? 0);
+    const status = String(t.status ?? t.transactionStatus ?? '-');
+    line(`  ${pad(String(tgl).slice(0, 19), 20)} ${pad(nama, 24)} ${pad(rupiah(nilai), 11)} ${/fail|gagal/i.test(status) ? C.red(status) : C.green(status)}`);
+  }
+  out({ ok: true, msisdn: c.msisdn, transactions: list });
+}
+
 async function tselMain(command, args) {
   switch (command) {
     case 'login': await tselLogin(args[0]); break;
@@ -639,6 +690,9 @@ async function tselMain(command, args) {
     case 'status': await tselStatus(); break;
     case 'paket': await tselPaket(); break;
     case 'detail': await tselDetail(args[0]); break;
+    case 'info': await tselInfo(); break;
+    case 'voucher': await tselVoucher(); break;
+    case 'riwayat': await tselRiwayat(); break;
     case 'beli': await tselBeli(args[0], args[1] || 'qris'); break;
     case 'logout': { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} line('Sesi tsel dihapus.'); break; }
     case '': case 'menu': case 'help':
@@ -648,6 +702,9 @@ async function tselMain(command, args) {
       line('  nyx tsel status           ringkasan akun');
       line('  nyx tsel paket            penawaran paket');
       line('  nyx tsel detail <id>      detail satu paket');
+      line('  nyx tsel info             tier, LOS, ARPU');
+      line('  nyx tsel voucher          voucher fisik (13 nominal)');
+      line('  nyx tsel riwayat          riwayat transaksi');
       line('  nyx tsel beli <id>        beli paket (qris)');
       line('  nyx tsel logout           hapus sesi');
       break;

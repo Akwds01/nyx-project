@@ -934,7 +934,7 @@ class MyTelkomselClient {
   }
 
   /* ---- API call ke tdw ---- */
-  async call(method, path, body = null, { doubleBearer = false } = {}) {
+  async call(method, path, body = null, { doubleBearer = false, allowEmpty = false } = {}) {
     if (!this.loggedIn) throw new TselError('belum login', { code: 'not_logged_in' });
     const { accessAuthorization, authorization } = authHeaders(this.accessToken, this.idToken);
     const wrap = (v) => (doubleBearer ? 'Bearer ' + v : v);
@@ -966,7 +966,7 @@ class MyTelkomselClient {
     let json = null;
     try { json = JSON.parse(text); } catch { /* ignore */ }
     if (!res.ok) throw new TselError(`HTTP ${res.status} ${path}`, { code: 'http_error', status: res.status, details: text.slice(0, 400) });
-    if (json?.status && json.status !== '00000') {
+    if (json?.status && json.status !== '00000' && !(allowEmpty && json.status === '00001')) {
       throw new TselError(`${path}: ${json.message}`, { code: json.status, status: res.status, details: json });
     }
     return { ok: true, status: res.status, data: json?.data ?? json, raw: json };
@@ -1015,6 +1015,28 @@ class MyTelkomselClient {
   async packageDetail(offerId) {
     const r = await this.packageDetails(offerId);
     return r.data;
+  }
+
+  /** Tier, LOS, ARPU — dari HVC (butuh platform). */
+  async info(platform = 'web') {
+    const r = await this.call('GET', `/api/subscriber/hvc/v2/information?platform=${platform}`);
+    return r.data;
+  }
+
+  /** Riwayat transaksi (kosong = belum ada catatan di server). */
+  async history() {
+    const r = await this.call('GET', '/api/payment-history', null, { allowEmpty: true });
+    const d = r.data;
+    return Array.isArray(d) ? d : (d?.data ?? []);
+  }
+
+  /** Voucher fisik (13 nominal) yang bisa dibeli. */
+  async vouchers() {
+    const r = await this.call('GET', '/api/prepaid-vouchers/v3/');
+    const d = r.data ?? {};
+    return (d.vouchers ?? []).map((v) => ({
+      id: v.id, name: v.name, cost: Number(v.cost ?? 0), validity: v.validity, points: v.points,
+    }));
   }
 }
 
@@ -1096,11 +1118,22 @@ async function runInteractive(ctx) {
     balanceOf, activePackagesOf, quotasOf, catalogOf, rewardsOf, ENDPOINTS,
   } = ctx;
 
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY });
   class Exit extends Error {}
-  const ask = async (q) => {
-    if (rl.closed) throw new Exit();
-    try { return await rl.question(q); } catch { throw new Exit(); }
+  // Antrean baris sendiri: readline.question() bisa menggantung saat stdin pipa/EOF.
+  const antre = [];
+  const tunggu = [];
+  rl.on('line', (l) => {
+    const w = tunggu.shift();
+    if (w) w.resolve(l); else antre.push(l);
+  });
+  rl.on('close', () => {
+    while (tunggu.length) tunggu.shift().reject(new Exit());
+  });
+  const ask = (q) => {
+    process.stdout.write(q);
+    if (antre.length) return Promise.resolve(antre.shift());
+    return new Promise((resolve, reject) => tunggu.push({ resolve, reject }));
   };
   const OK = ctx.PLAIN ? '[ok]' : '✓';
   const pause = async () => { await ask(C.dim(ctx.PLAIN ? '\n  [Enter] kembali ' : '\n  ↵ Enter untuk kembali ')); };
@@ -1115,7 +1148,7 @@ async function runInteractive(ctx) {
     } else {
     console.log(C.cyan(ART));
     console.log(C.dim('   NYX PROJECT  ·  terminal toolkit'));
-    console.log(C.dim('   modul: bima (Tri/IOH)  ·  tsel  ·  im3 — segera'));
+    console.log(C.dim('   modul: bima (Tri/IOH)  ·  tsel (Telkomsel)  ·  im3 — segera'));
     console.log(C.dim(`   ${ctx.creditLine()}`));
     const refs = ctx.BRAND.refs.map(([n]) => n).join(', ');
     console.log(C.dim('   sumber: ' + refs));
@@ -1269,6 +1302,8 @@ async function runInteractive(ctx) {
   /* ------------------------------------------------------------ utama */
 
   banner();
+
+  const bimaMenu = async () => {
   let client = null;
   const saved = loadSession();
   if (saved?.tokenId) {
@@ -1284,7 +1319,7 @@ async function runInteractive(ctx) {
   }
   if (!client) {
     try { client = await loginFlow(); } catch (e) { console.error(C.red('  ✖ ' + (e.message || e))); }
-    if (!client) { console.log(C.dim('\n  Keluar.')); rl.close(); return; }
+    if (!client) { console.log(C.dim('  Kembali ke pilihan modul.')); return; }
   }
 
   try {
@@ -1347,20 +1382,110 @@ async function runInteractive(ctx) {
           break;
         }
         case '0': case 'q': case 'exit':
-          console.log('\n  ' + C.dim('Sampai jumpa.') + '\n');
+          console.log(C.dim('  Kembali ke pilihan modul.'));
           rl.close();
           return;
         default: console.log(C.dim('  Pilihan tidak dikenal.'));
       }
     } catch (e) {
-      if (e instanceof Exit) { console.log('\n  ' + C.dim('Sampai jumpa.') + '\n'); rl.close(); return; }
+      if (e instanceof Exit) { console.log(C.dim('  Kembali ke pilihan modul.')); return; }
       console.error(C.red('\n  ✖ ' + (e.message || String(e))) + (e.code ? C.dim(` [${e.code}]`) : ''));
     }
   }
+
   } catch (e) {
-    if (e instanceof Exit) { console.log('\n  ' + C.dim('Sampai jumpa.') + '\n'); rl.close(); return; }
+    if (e instanceof Exit) throw e;
     throw e;
   }
+  };
+
+  /* ------------------------------------------------------ menu tsel */
+
+  const tselMenu = async () => {
+    const T = ctx.tsel;
+    if (!T) { console.log(C.yellow('  Modul tsel tidak tersedia.')); return; }
+
+    if (!T.hasSession()) {
+      console.log('\n  ' + C.bold('Masuk ke akun Telkomsel'));
+      const nomor = (await ask('  Nomor Telkomsel (mis. 081225126143): ')).trim();
+      if (!nomor) return;
+      try {
+        await T.login(nomor);
+        const otp = (await ask('  Kode OTP: ')).trim();
+        if (!otp) return;
+        await T.verify(otp);
+      } catch (e) { console.log(C.red('  ✖ ' + (e.message || e))); return; }
+    }
+
+    for (;;) {
+      console.log('\n' + C.bold(ctx.PLAIN ? '  -- Menu tsel --' : '  ── Menu tsel ──'));
+      console.log('   1. Ringkasan akun (pulsa, masa aktif, poin, kuota)');
+      console.log('   2. Daftar paket');
+      console.log('   3. Beli paket (QRIS)');
+      console.log('   4. Info pelanggan (tier, ARPU)');
+      console.log('   5. Voucher fisik');
+      console.log('   6. Riwayat transaksi');
+      console.log('   7. Login ulang / ganti nomor');
+      console.log('   0. Kembali ke pilihan modul');
+
+      const pick = (await ask('\n  Pilih: ')).trim();
+      try {
+        if (pick === '1') { await T.status(); await pause(); }
+        else if (pick === '2') { await T.paket(); await pause(); }
+        else if (pick === '3') {
+          await T.paket();
+          const id = (await ask('\n  ID paket (kosong = batal): ')).trim();
+          if (!id) { console.log(C.dim('  Dibatalkan.')); continue; }
+          const yes = (await ask('  Buat tagihan QRIS? (y/N): ')).trim().toLowerCase();
+          if (yes === 'y') await T.beli(id, 'qris'); else console.log(C.dim('  Dibatalkan.'));
+          await pause();
+        }
+        else if (pick === '4') { await T.info(); await pause(); }
+        else if (pick === '5') { await T.voucher(); await pause(); }
+        else if (pick === '6') { await T.riwayat(); await pause(); }
+        else if (pick === '7') { T.logout(); console.log(C.dim('  Sesi dihapus. Login lagi lewat menu ini.')); return; }
+        else if (pick === '0' || pick === '') return;
+        else console.log(C.dim('  Pilihan tidak dikenal.'));
+      } catch (e) {
+        if (e instanceof Exit) throw e;
+        console.error(C.red('\n  ✖ ' + (e.message || String(e))) + (e.code ? C.dim(' [' + e.code + ']') : ''));
+      }
+    }
+  };
+
+  /* --------------------------------------------------- pilih modul */
+
+  const aboutBlock = () => {
+    const B = ctx.BRAND;
+    console.log('\n' + C.bold('  ' + B.name + ' v' + B.version + ' · ' + B.tagline));
+    console.log('  Author   : ' + B.author);
+    console.log('  GitHub   : ' + (B.github || '—'));
+    console.log('  WhatsApp : ' + (B.waChannel || '—'));
+    console.log('  Telegram : ' + (B.telegram || '—') + '  (channel)');
+    if (B.telegramPersonal) console.log('  Kontak   : ' + B.telegramPersonal);
+    console.log('\n  ' + C.bold('Sumber & referensi'));
+    for (const [n, u] of B.refs) console.log('   • ' + n + '\n     ' + C.dim(u));
+  };
+
+  try {
+    for (;;) {
+      console.log('\n' + C.bold(ctx.PLAIN ? '  -- Pilih modul --' : '  ── Pilih modul ──'));
+      console.log('   1. bima  — Tri / IOH (Bima+)');
+      console.log('   2. tsel  — Telkomsel (MyTelkomsel)');
+      console.log('   3. Tentang NYX (author, sumber)');
+      console.log('   0. Keluar');
+      const pick = (await ask('\n  Pilih: ')).trim();
+      if (pick === '0' || pick === 'q' || pick === 'exit') break;
+      if (pick === '1') await bimaMenu();
+      else if (pick === '2') await tselMenu();
+      else if (pick === '3') { aboutBlock(); await pause(); }
+      else console.log(C.dim('  Pilihan tidak dikenal.'));
+    }
+  } catch (e) {
+    if (!(e instanceof Exit)) throw e;
+  }
+  console.log('\n  ' + C.dim('Sampai jumpa.') + '\n');
+  rl.close();
 }
 
 
@@ -1794,6 +1919,12 @@ async function doApi(endpoint, jsonText) {
 const UI_CTX = {
   C, pad, rupiah, localMsisdn, BimaClient, loadSession, saveSession,
   balanceOf, activePackagesOf, quotasOf, catalogOf, rewardsOf, ENDPOINTS, statusCard, BRAND, creditLine, PLAIN,
+  tsel: {
+    hasSession: () => { try { return fs.existsSync(TSEL_SESSION_PATH); } catch { return false; } },
+    login: tselLogin, verify: tselVerify, status: tselStatus, paket: tselPaket,
+    beli: tselBeli, info: tselInfo, voucher: tselVoucher, riwayat: tselRiwayat,
+    logout: () => { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} },
+  },
 };
 
 
@@ -1987,6 +2118,51 @@ async function tselBeli(id, method = 'qris') {
   out({ ok, order: x });
 }
 
+async function tselInfo() {
+  const c = tselNeedSession();
+  const d = await c.info();
+  const tier = d.profile_tier ?? '-';
+  const los = Number(d.profile_los ?? 0);
+  const arpu = Number(d.profile_arpu ?? 0);
+  const W = 44;
+  const vlen = (t) => String(t).replace(/\x1b\[[0-9;]*m/g, '').length;
+  const row = (l) => `${BOX.v} ${l}${' '.repeat(Math.max(1, W - 2 - vlen(l)))} ${BOX.v}`;
+  const judul = `Pelanggan · ${localMsisdn(c.msisdn)}`;
+  line(`${BOX.tl}${BOX.h} ${judul} ${BOX.h.repeat(Math.max(1, W - judul.length - 3))}${BOX.tr}`);
+  line(row('Tier        ' + tier));
+  line(row('LOS         ' + los + ' hari sejak aktivasi'));
+  line(row('ARPU        ' + rupiah(arpu) + ' / bulan'));
+  line(`${BOX.bl}${BOX.h.repeat(W - 1)}${BOX.br}`);
+  out({ ok: true, msisdn: c.msisdn, tier, los, arpu });
+}
+
+async function tselVoucher() {
+  const c = tselNeedSession();
+  const list = await c.vouchers();
+  line(C.bold(`Voucher fisik (${list.length})`) + C.dim('  harga jual gerai'));
+  list.forEach((v) => line(`  ${pad(String(v.id), 3)} ${pad(v.name, 20)} ${pad(rupiah(v.cost), 11)} ${pad(String(v.validity ?? '') + ' hari', 9)} ${C.dim(v.points + ' poin')}`));
+  line(C.dim('  Beli lewat aplikasi MyTelkomsel atau gerai.'));
+  out({ ok: true, vouchers: list });
+}
+
+async function tselRiwayat() {
+  const c = tselNeedSession();
+  const list = await c.history();
+  if (!list.length) {
+    line(C.dim('Belum ada transaksi tercatat di server untuk nomor ini.'));
+    return out({ ok: true, msisdn: c.msisdn, transactions: [] });
+  }
+  line(C.bold(`Riwayat transaksi (${list.length})`));
+  for (const t of list) {
+    const tgl = t.date ?? t.createdAt ?? t.transactionDate ?? t.datetime ?? '';
+    const nama = t.name ?? t.productname ?? t.productName ?? t.title ?? '-';
+    const nilai = Number(t.amount ?? t.price ?? t.total ?? 0);
+    const status = String(t.status ?? t.transactionStatus ?? '-');
+    line(`  ${pad(String(tgl).slice(0, 19), 20)} ${pad(nama, 24)} ${pad(rupiah(nilai), 11)} ${/fail|gagal/i.test(status) ? C.red(status) : C.green(status)}`);
+  }
+  out({ ok: true, msisdn: c.msisdn, transactions: list });
+}
+
 async function tselMain(command, args) {
   switch (command) {
     case 'login': await tselLogin(args[0]); break;
@@ -1994,6 +2170,9 @@ async function tselMain(command, args) {
     case 'status': await tselStatus(); break;
     case 'paket': await tselPaket(); break;
     case 'detail': await tselDetail(args[0]); break;
+    case 'info': await tselInfo(); break;
+    case 'voucher': await tselVoucher(); break;
+    case 'riwayat': await tselRiwayat(); break;
     case 'beli': await tselBeli(args[0], args[1] || 'qris'); break;
     case 'logout': { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} line('Sesi tsel dihapus.'); break; }
     case '': case 'menu': case 'help':
@@ -2003,6 +2182,9 @@ async function tselMain(command, args) {
       line('  nyx tsel status           ringkasan akun');
       line('  nyx tsel paket            penawaran paket');
       line('  nyx tsel detail <id>      detail satu paket');
+      line('  nyx tsel info             tier, LOS, ARPU');
+      line('  nyx tsel voucher          voucher fisik (13 nominal)');
+      line('  nyx tsel riwayat          riwayat transaksi');
       line('  nyx tsel beli <id>        beli paket (qris)');
       line('  nyx tsel logout           hapus sesi');
       break;
