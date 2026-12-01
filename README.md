@@ -22,6 +22,7 @@ nyx tsel status              # pulsa, masa aktif, poin, kuota per bucket
 nyx tsel paket               # penawaran (recommended/v2)
 nyx tsel detail <id>         # detail paket
 nyx tsel info                # tier, LOS, ARPU
+nyx tsel poin                # poin + mutasi terakhir
 nyx tsel voucher             # 13 voucher fisik
 nyx tsel riwayat             # riwayat transaksi
 nyx tsel beli <id>           # QRIS: keluar order id + link gambar QR (berlaku 30 menit)
@@ -38,6 +39,7 @@ Status uji per 1 Des 2026, nomor 081225126143:
 | `detail` | ✅ data asli |
 | `beli` (QRIS) | ✅ teruji: order Rp2.500 → QR Midtrans → dibayar → masa aktif 21 → **26 Des 2026** |
 | `info` (tier GOLD, LOS 766 hari, ARPU Rp85.833) | ✅ data asli |
+| `poin` (12.105 · Gold, mutasi per bulan) | ✅ data asli |
 | `voucher` (13 nominal, 10K–100K) | ✅ data asli |
 | `riwayat` | ⚠️ endpoint jalan (`/api/payment-history`), tapi server balas `00001 Success without data` walau paket sudah aktif |
 

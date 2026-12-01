@@ -1023,6 +1023,12 @@ class MyTelkomselClient {
     return r.data;
   }
 
+  /** Riwayat poin per bulan (butuh page; size tidak diizinkan). */
+  async pointHistory(page = 1) {
+    const r = await this.call('GET', `/api/poin-catalog/history/v2?page=${page}`);
+    return r.data ?? {};
+  }
+
   /** Riwayat transaksi (kosong = belum ada catatan di server). */
   async history() {
     const r = await this.call('GET', '/api/payment-history', null, { allowEmpty: true });
@@ -1424,8 +1430,9 @@ async function runInteractive(ctx) {
       console.log('   3. Beli paket (QRIS)');
       console.log('   4. Info pelanggan (tier, ARPU)');
       console.log('   5. Voucher fisik');
-      console.log('   6. Riwayat transaksi');
-      console.log('   7. Login ulang / ganti nomor');
+      console.log('   6. Telkomsel Poin & mutasi');
+      console.log('   7. Riwayat transaksi');
+      console.log('   8. Login ulang / ganti nomor');
       console.log('   0. Kembali ke pilihan modul');
 
       const pick = (await ask('\n  Pilih: ')).trim();
@@ -1442,8 +1449,9 @@ async function runInteractive(ctx) {
         }
         else if (pick === '4') { await T.info(); await pause(); }
         else if (pick === '5') { await T.voucher(); await pause(); }
-        else if (pick === '6') { await T.riwayat(); await pause(); }
-        else if (pick === '7') { T.logout(); console.log(C.dim('  Sesi dihapus. Login lagi lewat menu ini.')); return; }
+        else if (pick === '6') { await T.poin(); await pause(); }
+        else if (pick === '7') { await T.riwayat(); await pause(); }
+        else if (pick === '8') { T.logout(); console.log(C.dim('  Sesi dihapus. Login lagi lewat menu ini.')); return; }
         else if (pick === '0' || pick === '') return;
         else console.log(C.dim('  Pilihan tidak dikenal.'));
       } catch (e) {
@@ -1922,7 +1930,7 @@ const UI_CTX = {
   tsel: {
     hasSession: () => { try { return fs.existsSync(TSEL_SESSION_PATH); } catch { return false; } },
     login: tselLogin, verify: tselVerify, status: tselStatus, paket: tselPaket,
-    beli: tselBeli, info: tselInfo, voucher: tselVoucher, riwayat: tselRiwayat,
+    beli: tselBeli, info: tselInfo, voucher: tselVoucher, riwayat: tselRiwayat, poin: tselPoin,
     logout: () => { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} },
   },
 };
@@ -2145,6 +2153,25 @@ async function tselVoucher() {
   out({ ok: true, vouchers: list });
 }
 
+async function tselPoin() {
+  const c = tselNeedSession();
+  const [loy, h] = await Promise.all([c.loyalty(), c.pointHistory(1)]);
+  const p = loy.data?.profiles ?? {};
+  line(C.bold(`Telkomsel Poin  ${p.loyalty_points ?? 0}`) + C.dim(`  · tier ${p.loyalty_points_category ?? '-'}`));
+  if (h.poinExpireDate && /\\d/.test(String(h.poinExpireDate))) line(C.dim(`  hangus: ${h.poinExpireDate}`));
+
+  const rows = [];
+  for (const bulan of (h.list ?? [])) for (const e of (bulan.data ?? [])) rows.push(e);
+  if (!rows.length) { line(C.dim('  Belum ada mutasi poin.')); return out({ ok: true, poin: p.loyalty_points ?? 0, riwayat: [] }); }
+
+  line('');
+  for (const e of rows.slice(0, 10)) {
+    const v = String(e.value_poin ?? '');
+    line(`  ${pad(e.transaction_date ?? '', 18)} ${pad(e.transaction_desc ?? '-', 26)} ${(v.startsWith('+') ? C.green(v) : C.red(v))}`);
+  }
+  out({ ok: true, poin: p.loyalty_points ?? 0, hangus: h.poinExpireDate, riwayat: rows });
+}
+
 async function tselRiwayat() {
   const c = tselNeedSession();
   const list = await c.history();
@@ -2172,6 +2199,7 @@ async function tselMain(command, args) {
     case 'detail': await tselDetail(args[0]); break;
     case 'info': await tselInfo(); break;
     case 'voucher': await tselVoucher(); break;
+    case 'poin': await tselPoin(); break;
     case 'riwayat': await tselRiwayat(); break;
     case 'beli': await tselBeli(args[0], args[1] || 'qris'); break;
     case 'logout': { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} line('Sesi tsel dihapus.'); break; }
@@ -2184,6 +2212,7 @@ async function tselMain(command, args) {
       line('  nyx tsel detail <id>      detail satu paket');
       line('  nyx tsel info             tier, LOS, ARPU');
       line('  nyx tsel voucher          voucher fisik (13 nominal)');
+      line('  nyx tsel poin             poin + mutasi terakhir');
       line('  nyx tsel riwayat          riwayat transaksi');
       line('  nyx tsel beli <id>        beli paket (qris)');
       line('  nyx tsel logout           hapus sesi');
