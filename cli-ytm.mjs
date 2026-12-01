@@ -21,7 +21,7 @@
 // Flag: --json, --maks N
 
 import { BRAND, creditLine } from './lib/brand.mjs';
-import { cari, cariJenis, tangga, lagu, lirik, artis, album, genre, baru, terkait, mix, saran, playlist, jelajah, YtmError } from './lib/ytm.mjs';
+import { cari, cariJenis, tangga, lagu, lirik, artis, album, genre, baru, terkait, mix, saran, playlist, jelajah, diskografi, YtmError } from './lib/ytm.mjs';
 
 const argv = process.argv.slice(2);
 const ambilFlag = (nama, bawaan = null) => {
@@ -59,7 +59,8 @@ ${garis('─')}
   saran <kata>       saran pencarian
   lagu <videoId>     detail satu lagu
   lirik <videoId>    lirik penuh
-  artis <nama>       bio + album + single + video
+  artis <nama>       bio + rak teratas
+  diskografi <nama>  semua rilis artis (bisa 50+)
   album <judul>      tracklist + durasi
   playlist <id|url>  seluruh isi playlist
   genre [nama]       27 suasana & genre, atau isi satu
@@ -248,6 +249,17 @@ const cmdJelajah = async () => {
   console.log(bingkai('Jelajah · YouTube Music', baris.slice(0, -1)));
 };
 
+const cmdDiskografi = async (nama) => {
+  const r = await diskografi(nama, { maks: MAKS > 10 ? MAKS : 30 });
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [` ${r.artis}  ·  ${r.total} rilis`, ''];
+  for (const x of r.rilis) {
+    baris.push(` ${String(x.jenis || '').padEnd(8)} ${String(x.tahun || '').padEnd(6)} ${String(x.judul).slice(0, 44)}`);
+  }
+  if (r.total > r.rilis.length) baris.push(` … ${r.total - r.rilis.length} lagi (pakai --maks)`);
+  console.log(bingkai('Diskografi', baris));
+};
+
 const cmdLagu = async (id) => {
   const r = await lagu(id);
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
@@ -279,6 +291,7 @@ const main = async () => {
     if (cmd === 'saran' || cmd === 'suggest') return await cmdSaran(sisa.slice(1).join(' '));
     if (cmd === 'playlist' || cmd === 'pl') return await cmdPlaylist(sisa[1]);
     if (cmd === 'jelajah' || cmd === 'explore') return await cmdJelajah();
+    if (cmd === 'diskografi' || cmd === 'discography') return await cmdDiskografi(sisa.slice(1).join(' '));
     if (cmd === 'bantuan' || cmd === 'help') return bantuan();
     return await cmdCari(sisa.join(' '));
   } catch (err) {
