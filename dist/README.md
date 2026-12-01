@@ -41,6 +41,28 @@ Menambah operator baru = menambah satu modul di `lib/` (mis. `lib/tsel.mjs`) lal
 
 Semua kredit terpusat di **`lib/brand.mjs`** — ubah di sana (atau lewat env `NYX_WA` / `NYX_TG` / `NYX_TG_PERSONAL`), lalu `node build.mjs` untuk memperbarui bundel. Nama author bisa diganti lewat `NYX_AUTHOR`, GitHub lewat `NYX_GITHUB`.
 
+## Windows (PowerShell / CMD)
+
+```powershell
+irm https://raw.githubusercontent.com/Akwds01/nyx-project/main/dist/install.ps1 | iex
+```
+
+Atau manual:
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+curl.exe -L -o nyx.mjs https://raw.githubusercontent.com/Akwds01/nyx-project/main/dist/nyx.mjs
+node nyx.mjs status
+```
+
+Dari CMD:
+
+```bat
+powershell -NoProfile -c "irm https://raw.githubusercontent.com/Akwds01/nyx-project/main/dist/install.ps1 | iex"
+```
+
+Installer memasang ke `%LOCALAPPDATA%\NYX\nyx.mjs` + shim `nyx.cmd` (alias `nusa`, `bima`, `tri`), dan menambahkan folder `bin` ke PATH user. Sesi tersimpan di `%USERPROFILE%\.nyx\session.json`.
+
 ## Kontak & channel
 
 | | |
@@ -48,7 +70,8 @@ Semua kredit terpusat di **`lib/brand.mjs`** — ubah di sana (atau lewat env `N
 | WhatsApp channel | https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y |
 | Telegram channel | https://t.me/nyx_projectss |
 | Telegram (kontak) | https://t.me/NYX_PROJECTS |
-| GitHub | https://github.com/Akwds01 |
+| GitHub (repo) | https://github.com/Akwds01/nyx-project |
+| GitHub (profil) | https://github.com/Akwds01 |
 
 ```bash
 nyx links     # salin link lengkap
@@ -307,10 +330,10 @@ console.log(order.imageUrl);
 ## Pasang sekali jalan (1 baris)
 
 ```bash
-curl -fsSL https://gist.github.com/Akwds01/26ea7a67d9a941099ce0f78a43faabcb/raw/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Akwds01/nyx-project/main/dist/install.sh | bash
 ```
 
-Gist publik: https://gist.github.com/Akwds01/26ea7a67d9a941099ce0f78a43faabcb
+Repo: https://github.com/Akwds01/nyx-project  ·  Lisensi MIT  ·  Kontribusi: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 Skrip itu: cek Node ≥18 → tulis `~/.nyx/nyx.mjs` → buat perintah `nyx` (alias `nusa`, `bima`, `tri`). Tanpa root, tanpa npm, tanpa clone.
 
@@ -320,7 +343,7 @@ Untuk versi permanen, simpan sendiri berkas installer-nya:
 # di mesin yang punya folder proyek ini:
 bash dist/install.sh            # pasang lokal
 # atau unggah dist/install.sh ke Gist/Repo-mu, lalu bagikan:
-#   curl -fsSL https://gist.githubusercontent.com/<user>/<id>/raw/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Akwds01/nyx-project/main/dist/install.sh | bash
 ```
 
 Installer berisi **kode saja** (termasuk kunci API level-aplikasi seperti APK), **tidak** berisi token akun. Token tersimpan lokal setelah `bima login`.
