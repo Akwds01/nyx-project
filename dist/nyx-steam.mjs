@@ -22,12 +22,6 @@ const BRAND = {
   waChannel: process.env.NYX_WA || 'https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y',
   telegram: process.env.NYX_TG || 'https://t.me/nyx_projectss',            // channel NYX
   telegramPersonal: process.env.NYX_TG_PERSONAL || 'https://t.me/NYX_PROJECTS', // kontak/akun
-  refs: [
-    ['vermaysha/bima-plus', 'https://github.com/vermaysha/bima-plus'],
-    ['0xtbug/telbot', 'https://github.com/0xtbug/telbot'],
-    ['Najihh/EnQuota', 'https://github.com/Najihh/EnQuota'],
-    ['gist myIM3 (ayashiiiyo)', 'https://gist.github.com/ayashiiiyo/e2561dddd66e1259a17b3eac28c47b55'],
-  ],
 };
 
 /** Baris kredit ringkas untuk banner/help. */

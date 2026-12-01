@@ -22,12 +22,6 @@ const BRAND = {
   waChannel: process.env.NYX_WA || 'https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y',
   telegram: process.env.NYX_TG || 'https://t.me/nyx_projectss',            // channel NYX
   telegramPersonal: process.env.NYX_TG_PERSONAL || 'https://t.me/NYX_PROJECTS', // kontak/akun
-  refs: [
-    ['vermaysha/bima-plus', 'https://github.com/vermaysha/bima-plus'],
-    ['0xtbug/telbot', 'https://github.com/0xtbug/telbot'],
-    ['Najihh/EnQuota', 'https://github.com/Najihh/EnQuota'],
-    ['gist myIM3 (ayashiiiyo)', 'https://gist.github.com/ayashiiiyo/e2561dddd66e1259a17b3eac28c47b55'],
-  ],
 };
 
 /** Baris kredit ringkas untuk banner/help. */
@@ -586,6 +580,57 @@ const diskografi = async (kata, { maks = 40 } = {}) => {
   };
 };
 
+/* ------------------------------------------------ kulik 6: beranda & video */
+
+/** Beranda YouTube Music (tanpa login: hanya rak umum, bukan personal). */
+const beranda = async () => {
+  const data = await panggil('browse', { browseId: 'FEmusic_home' });
+  const rak = [];
+  const dorong = (judul, isi) => { if (judul && isi.length) rak.push({ judul, isi }); };
+  for (const c of cariNode(data, 'musicCarouselShelfRenderer')) {
+    const judul = teksRuns(c.header?.musicCarouselShelfBasicHeaderRenderer?.title);
+    const isi = (c.contents || []).map((it) => {
+      const d = it.musicTwoRowItemRenderer;
+      if (d) return { judul: teksRuns(d.title), sub: teksRuns(d.subtitle) };
+      const s = it.musicResponsiveListItemRenderer;
+      return s ? keBaris(s) : null;
+    }).filter(Boolean);
+    dorong(judul, isi);
+  }
+  for (const s of cariNode(data, 'musicShelfRenderer')) {
+    const isi = (s.contents || []).map((it) => it.musicResponsiveListItemRenderer).filter(Boolean).map(keBaris);
+    dorong(teksRuns(s.title), isi);
+  }
+  return rak;
+};
+
+/** Semua video musik seorang artis (tombol Selengkapnya pada rak Video). */
+const videoArtis = async (kata, { maks = 30 } = {}) => {
+  const hasilCari = await cariJenis(kata, 'artis', { jumlah: 1 });
+  if (!hasilCari.length) throw new YtmError(`Artis tidak ketemu: ${kata}`, { code: 'NOT_FOUND' });
+  const halaman = await panggil('browse', { browseId: hasilCari[0].browseId });
+
+  // tombol Selengkapnya untuk rak video memakai browseId VLOLAK…
+  let target = null;
+  for (const b of cariNode(halaman, 'buttonRenderer')) {
+    const be = b.navigationEndpoint?.browseEndpoint || {};
+    if (be.params && String(be.browseId || '').startsWith('VLOLAK')) { target = be; break; }
+  }
+  if (!target) throw new YtmError('Rak video tidak tersedia untuk artis ini.', { code: 'NO_VIDEOS' });
+
+  const d = await panggil('browse', { browseId: target.browseId, params: target.params });
+  const isi = [];
+  for (const r of cariNode(d, 'musicResponsiveListItemRenderer')) {
+    const b = keBaris(r);
+    if (b.judul) isi.push(b);
+  }
+  return {
+    artis: hasilCari[0].judul,
+    total: isi.length,
+    video: isi.slice(0, Math.min(Number(maks) || 30, 100)),
+  };
+};
+
 
 /* ============================ CLI ============================ */
 // NYX PROJECT — CLI modul ytm (YouTube Music)
@@ -647,11 +692,13 @@ ${garis('─')}
   lagu <videoId>     detail satu lagu
   lirik <videoId>    lirik penuh
   artis <nama>       bio + rak teratas
-  diskografi <nama>  semua rilis artis (bisa 50+)
+  diskografi <nama>  semua album & single artis
+  video <nama>       semua video musik artis
   album <judul>      tracklist + durasi
   playlist <id|url>  seluruh isi playlist
   genre [nama]       27 suasana & genre, atau isi satu
   jelajah            rilisan baru, genre, trending
+  beranda            rak beranda (tanpa login)
   baru               rilis baru album & single
   terkait <videoId>  lagu terkait, playlist, artis serupa
   mix <videoId>      radio 50 lagu
@@ -847,6 +894,32 @@ const cmdDiskografi = async (nama) => {
   console.log(bingkai('Diskografi', baris));
 };
 
+const cmdBeranda = async () => {
+  const r = await beranda();
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  if (!r.length) return console.log('Beranda kosong tanpa sesi.');
+  const baris = [];
+  for (const rak of r) {
+    baris.push(` ${rak.judul}`);
+    for (const it of rak.isi.slice(0, 7)) {
+      baris.push(`   ${String(it.judul || '').slice(0, 36).padEnd(36)} ${String(it.sub || it.artis || '').slice(0, 26)}`);
+    }
+    baris.push('');
+  }
+  console.log(bingkai('Beranda · YouTube Music', baris.slice(0, -1)));
+};
+
+const cmdVideo = async (nama) => {
+  const r = await videoArtis(nama, { maks: Math.max(MAKS, 20) });
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [` ${r.artis}  ·  ${r.total} video`, ''];
+  r.video.slice(0, 20).forEach((x, i) => {
+    baris.push(` ${String(i + 1).padStart(2)}. ${String(x.judul).slice(0, 40).padEnd(40)} ${String(x.durasi || '').slice(0, 8)}`);
+  });
+  if (r.total > 20) baris.push(` … ${r.total - 20} lagi (pakai --maks)`);
+  console.log(bingkai('Video musik', baris));
+};
+
 const cmdLagu = async (id) => {
   const r = await lagu(id);
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
@@ -879,6 +952,8 @@ const main = async () => {
     if (cmd === 'playlist' || cmd === 'pl') return await cmdPlaylist(sisa[1]);
     if (cmd === 'jelajah' || cmd === 'explore') return await cmdJelajah();
     if (cmd === 'diskografi' || cmd === 'discography') return await cmdDiskografi(sisa.slice(1).join(' '));
+    if (cmd === 'video') return await cmdVideo(sisa.slice(1).join(' '));
+    if (cmd === 'beranda' || cmd === 'home') return await cmdBeranda();
     if (cmd === 'bantuan' || cmd === 'help') return bantuan();
     return await cmdCari(sisa.join(' '));
   } catch (err) {

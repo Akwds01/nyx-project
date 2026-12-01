@@ -655,12 +655,6 @@ const BRAND = {
   waChannel: process.env.NYX_WA || 'https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y',
   telegram: process.env.NYX_TG || 'https://t.me/nyx_projectss',            // channel NYX
   telegramPersonal: process.env.NYX_TG_PERSONAL || 'https://t.me/NYX_PROJECTS', // kontak/akun
-  refs: [
-    ['vermaysha/bima-plus', 'https://github.com/vermaysha/bima-plus'],
-    ['0xtbug/telbot', 'https://github.com/0xtbug/telbot'],
-    ['Najihh/EnQuota', 'https://github.com/Najihh/EnQuota'],
-    ['gist myIM3 (ayashiiiyo)', 'https://gist.github.com/ayashiiiyo/e2561dddd66e1259a17b3eac28c47b55'],
-  ],
 };
 
 /** Baris kredit ringkas untuk banner/help. */
@@ -1125,11 +1119,6 @@ const formatQuota = (groups) => {
 // GitHub  : https://github.com/Akwds01
 // Telegram: https://t.me/nyx_projectss   ·   https://t.me/NYX_PROJECTS
 // WhatsApp: https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y
-// Sumber / referensi:
-//   - https://github.com/vermaysha/bima-plus
-//   - https://github.com/0xtbug/telbot
-//   - https://github.com/Najihh/EnQuota
-//   - https://gist.github.com/ayashiiiyo/e2561dddd66e1259a17b3eac28c47b55 (myIM3)
 // Detail di CLI: `nyx about`  ·  link: `nyx links`
 /* Mode interaktif: banner → login → menu bernomor. Dipakai oleh cli.mjs. */
 
@@ -1179,8 +1168,6 @@ async function runInteractive(ctx) {
     console.log(C.dim('   NYX PROJECT  ·  terminal toolkit'));
     console.log(C.dim('   modul: ' + (ctx.tsel ? 'bima (Tri/IOH)  ·  tsel (Telkomsel)' : 'bima (Tri/IOH)')));
     console.log(C.dim(`   ${ctx.creditLine()}`));
-    const refs = ctx.BRAND.refs.map(([n]) => n).join(', ');
-    console.log(C.dim('   sumber: ' + refs));
     console.log(C.dim('   detail: nyx about  ·  link: nyx links'));
     console.log(C.dim('   ' + (ctx.PLAIN ? '-'.repeat(46) : '─'.repeat(46))));
     }
@@ -1387,8 +1374,6 @@ async function runInteractive(ctx) {
           console.log(`  WhatsApp : ${B.waChannel || '— belum diisi'}`);
           console.log(`  Telegram : ${B.telegram || '—'}  (channel)`);
           if (B.telegramPersonal) console.log(`  Kontak   : ${B.telegramPersonal}`);
-          console.log('\n  ' + C.bold('Sumber & referensi'));
-          for (const [n, u] of B.refs) console.log(`   • ${n}\n     ${C.dim(u)}`);
           await pause();
           break;
         }
@@ -1500,8 +1485,6 @@ async function runInteractive(ctx) {
     console.log('  WhatsApp : ' + (B.waChannel || '—'));
     console.log('  Telegram : ' + (B.telegram || '—') + '  (channel)');
     if (B.telegramPersonal) console.log('  Kontak   : ' + B.telegramPersonal);
-    console.log('\n  ' + C.bold('Sumber & referensi'));
-    for (const [n, u] of B.refs) console.log('   • ' + n + '\n     ' + C.dim(u));
   };
 
   try {
@@ -1532,11 +1515,6 @@ async function runInteractive(ctx) {
 // GitHub  : https://github.com/Akwds01
 // Telegram: https://t.me/nyx_projectss   ·   https://t.me/NYX_PROJECTS
 // WhatsApp: https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y
-// Sumber / referensi:
-//   - https://github.com/vermaysha/bima-plus
-//   - https://github.com/0xtbug/telbot
-//   - https://github.com/Najihh/EnQuota
-//   - https://gist.github.com/ayashiiiyo/e2561dddd66e1259a17b3eac28c47b55 (myIM3)
 // Detail di CLI: `nyx about`  ·  link: `nyx links`
 // License : MIT (2026, Akwila Dimas) — bebas dipakai/diubah/dibagikan dengan notice
 
@@ -1606,7 +1584,6 @@ function fail(err) {
 const help = () => {
   line(C.bold('NYX PROJECT — terminal toolkit'));
   line(C.dim(`  ${BRAND.author} · ${BRAND.github.replace(/^https?:\/\//, '')} · t.me/nyx_projectss`));
-  line(C.dim(`  sumber: ${BRAND.refs.map(([n]) => n).join(', ')}`));
   line(C.dim('  detail lengkap: nyx about   ·   link: nyx links'));
   line('');
   line(C.dim('  Jalankan `nyx` tanpa argumen untuk mode interaktif (menu).'));
@@ -1790,13 +1767,6 @@ async function doAbout() {
   line(sep('Modul'));
   line(row('bima', 'Tri / IOH'));
   line(row('tsel', 'aktif · Telkomsel'));
-  line(sep('Sumber & referensi'));
-  for (const [nama, url] of BRAND.refs) {
-    const u = url.replace(/^https?:\/\//, '');
-    const tampil = u.length > W - 8 ? u.slice(0, W - 9) + '…' : u;
-    line(row(`• ${nama}`, ''));
-    line(row(`  ${tampil}`, ''));
-  }
   line(`${BOX.bl}${BOX.h.repeat(W - 1)}${BOX.br}`);
   line(C.dim('  Salin link lengkap: nyx links'));
   out({ ok: true, brand: BRAND });

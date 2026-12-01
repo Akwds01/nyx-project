@@ -4,11 +4,6 @@
 // GitHub  : https://github.com/Akwds01
 // Telegram: https://t.me/nyx_projectss   ·   https://t.me/NYX_PROJECTS
 // WhatsApp: https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y
-// Sumber / referensi:
-//   - https://github.com/vermaysha/bima-plus
-//   - https://github.com/0xtbug/telbot
-//   - https://github.com/Najihh/EnQuota
-//   - https://gist.github.com/ayashiiiyo/e2561dddd66e1259a17b3eac28c47b55 (myIM3)
 // Detail di CLI: `nyx about`  ·  link: `nyx links`
 // License : MIT (2026, Akwila Dimas) — bebas dipakai/diubah/dibagikan dengan notice
 import {
@@ -87,7 +82,6 @@ function fail(err) {
 const help = () => {
   line(C.bold('NYX PROJECT — terminal toolkit'));
   line(C.dim(`  ${BRAND.author} · ${BRAND.github.replace(/^https?:\/\//, '')} · t.me/nyx_projectss`));
-  line(C.dim(`  sumber: ${BRAND.refs.map(([n]) => n).join(', ')}`));
   line(C.dim('  detail lengkap: nyx about   ·   link: nyx links'));
   line('');
   line(C.dim('  Jalankan `nyx` tanpa argumen untuk mode interaktif (menu).'));
@@ -272,12 +266,6 @@ async function doAbout() {
   line(row('bima', 'Tri / IOH'));
   line(row('tsel', 'paket terpisah: nyx-tsel.mjs'));
   line(sep('Sumber & referensi'));
-  for (const [nama, url] of BRAND.refs) {
-    const u = url.replace(/^https?:\/\//, '');
-    const tampil = u.length > W - 8 ? u.slice(0, W - 9) + '…' : u;
-    line(row(`• ${nama}`, ''));
-    line(row(`  ${tampil}`, ''));
-  }
   line(`${BOX.bl}${BOX.h.repeat(W - 1)}${BOX.br}`);
   line(C.dim('  Salin link lengkap: nyx links'));
   out({ ok: true, brand: BRAND });

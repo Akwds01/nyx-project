@@ -21,7 +21,7 @@
 // Flag: --json, --maks N
 
 import { BRAND, creditLine } from './lib/brand.mjs';
-import { cari, cariJenis, tangga, lagu, lirik, artis, album, genre, baru, terkait, mix, saran, playlist, jelajah, diskografi, YtmError } from './lib/ytm.mjs';
+import { cari, cariJenis, tangga, lagu, lirik, artis, album, genre, baru, terkait, mix, saran, playlist, jelajah, diskografi, beranda, videoArtis, YtmError } from './lib/ytm.mjs';
 
 const argv = process.argv.slice(2);
 const ambilFlag = (nama, bawaan = null) => {
@@ -60,11 +60,13 @@ ${garis('─')}
   lagu <videoId>     detail satu lagu
   lirik <videoId>    lirik penuh
   artis <nama>       bio + rak teratas
-  diskografi <nama>  semua rilis artis (bisa 50+)
+  diskografi <nama>  semua album & single artis
+  video <nama>       semua video musik artis
   album <judul>      tracklist + durasi
   playlist <id|url>  seluruh isi playlist
   genre [nama]       27 suasana & genre, atau isi satu
   jelajah            rilisan baru, genre, trending
+  beranda            rak beranda (tanpa login)
   baru               rilis baru album & single
   terkait <videoId>  lagu terkait, playlist, artis serupa
   mix <videoId>      radio 50 lagu
@@ -260,6 +262,32 @@ const cmdDiskografi = async (nama) => {
   console.log(bingkai('Diskografi', baris));
 };
 
+const cmdBeranda = async () => {
+  const r = await beranda();
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  if (!r.length) return console.log('Beranda kosong tanpa sesi.');
+  const baris = [];
+  for (const rak of r) {
+    baris.push(` ${rak.judul}`);
+    for (const it of rak.isi.slice(0, 7)) {
+      baris.push(`   ${String(it.judul || '').slice(0, 36).padEnd(36)} ${String(it.sub || it.artis || '').slice(0, 26)}`);
+    }
+    baris.push('');
+  }
+  console.log(bingkai('Beranda · YouTube Music', baris.slice(0, -1)));
+};
+
+const cmdVideo = async (nama) => {
+  const r = await videoArtis(nama, { maks: Math.max(MAKS, 20) });
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [` ${r.artis}  ·  ${r.total} video`, ''];
+  r.video.slice(0, 20).forEach((x, i) => {
+    baris.push(` ${String(i + 1).padStart(2)}. ${String(x.judul).slice(0, 40).padEnd(40)} ${String(x.durasi || '').slice(0, 8)}`);
+  });
+  if (r.total > 20) baris.push(` … ${r.total - 20} lagi (pakai --maks)`);
+  console.log(bingkai('Video musik', baris));
+};
+
 const cmdLagu = async (id) => {
   const r = await lagu(id);
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
@@ -292,6 +320,8 @@ const main = async () => {
     if (cmd === 'playlist' || cmd === 'pl') return await cmdPlaylist(sisa[1]);
     if (cmd === 'jelajah' || cmd === 'explore') return await cmdJelajah();
     if (cmd === 'diskografi' || cmd === 'discography') return await cmdDiskografi(sisa.slice(1).join(' '));
+    if (cmd === 'video') return await cmdVideo(sisa.slice(1).join(' '));
+    if (cmd === 'beranda' || cmd === 'home') return await cmdBeranda();
     if (cmd === 'bantuan' || cmd === 'help') return bantuan();
     return await cmdCari(sisa.join(' '));
   } catch (err) {
