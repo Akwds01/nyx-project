@@ -152,6 +152,25 @@ Catatan:
 - Halaman `tangga` mengikuti wilayah koneksimu. Dari sandbox (Hong Kong) hasilnya tangga Hong Kong; dari jaringan Indonesia hasilnya tangga Indonesia.
 - Tidak ada fitur unduh. Modul ini hanya metadata dan tautan.
 
+
+## Modul bebas — musik berlisensi bebas
+
+Bukan pengunduh YouTube. Ini Internet Archive: koleksi netlabels, hanya item yang lisensinya Creative Commons atau domain publik dan benar-benar punya berkas audio.
+
+```bash
+node dist/nyx-bebas.mjs cari "lofi jazz"
+node dist/nyx-bebas.mjs info xvp24
+node dist/nyx-bebas.mjs unduh xvp24            # → ~/Music/nyx-bebas/xvp24/
+node dist/nyx-bebas.mjs unduh xvp24 --maks 3 --ke ~/Musik
+```
+
+Catatan:
+
+- Filter `format:(MP3)` wajib. Banyak item di koleksi netlabels hanya berisi metadata tanpa audio sama sekali.
+- Item tanpa lisensi jelas ditolak kecuali `--paksa`.
+- Setiap folder unduhan diberi `LISENSI.txt` berisi judul, pembuat, URL sumber, dan lisensi. Itu syarat atribusi CC, jadi jangan dihapus kalau berkasnya dibagikan ulang.
+- MP3 diurutkan lebih dulu sebelum FLAC, karena FLAC 3 sampai 10 kali lebih besar dan mirror Archive bisa lambat.
+
 ## Kredit
 
 `nyx about` menampilkan ini di terminal:
@@ -286,6 +305,7 @@ Lisensi menutupi **kode** proyek ini. API operator tetap milik IOH; pemakaian en
 | `steam` | Toko Steam — cari, harga, diskon, pantau | ✅ aktif |
 | `epic` | Epic Games — gratis mingguan, cari, diskon | ✅ aktif |
 | `ytm` | YouTube Music — cari lagu, tangga, detail | ✅ aktif |
+| `bebas` | Musik CC/domain publik dari Internet Archive | ✅ aktif |
 | `im3` | Indosat (myIM3) | rencana — client riset sudah ada (`myim3.mjs`) |
 
 Node 18+, tanpa dependency. Sudah diuji pada Bima+ **5.18.0** dengan nomor Tri sungguhan, MyTelkomsel 9.4.1 dengan nomor Telkomsel sungguhan, dan toko Steam region ID.
