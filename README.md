@@ -118,6 +118,13 @@ Installer memasang ke `%LOCALAPPDATA%\NYX\nyx.mjs` + shim `nyx.cmd` (alias `nusa
 nyx links     # salin link lengkap
 ```
 
+## Gist
+
+- **Source** (per modul, tidak digabung): https://gist.github.com/Akwds01/c416df9849aa1ea6831b67123f1d1684
+  berisi `cli.mjs`, `lib_bima.mjs`, `lib_tsel.mjs`, `lib_ui.mjs`, `lib_brand.mjs`, `build.mjs`
+- **Installer + bundel**: https://gist.github.com/Akwds01/26ea7a67d9a941099ce0f78a43faabcb
+  berisi `install.sh`, `install.ps1`, `nyx.mjs` (hasil build), `README.md`
+
 ## Lisensi
 
 **MIT** — bebas dipakai, diubah, dibagikan, termasuk komersial, asalkan notice hak cipta disertakan. Lihat `LICENSE`.
