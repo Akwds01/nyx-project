@@ -103,6 +103,24 @@ Hasil uji 1 Des 2026 (region ID): pencarian, detail, diskon, pantau, riwayat, be
 | Daftar seluruh aplikasi | `ISteamApps/GetAppList` | ❌ interface tidak ada lagi |
 | Kunci API (profil via API resmi) | `ISteamUser/GetPlayerSummaries` | butuh key gratis |
 
+
+## Modul epic — baru
+
+Toko Epic tanpa login. Dua endpoint publik: `freeGamesPromotions` untuk daftar mingguan, dan GraphQL `launcher.store.epicgames.com` untuk pencarian serta harga.
+
+```bash
+node dist/nyx-epic.mjs gratis            # yang sedang gratis + tanggal berakhir + menyusul
+node dist/nyx-epic.mjs cari hades        # pencarian toko
+node dist/nyx-epic.mjs diskon --maks 5   # urut persentase
+node dist/nyx-epic.mjs info "hades"      # satu hasil + tautan halaman
+```
+
+Catatan:
+
+- `store.epicgames.com` diblokir Cloudflare untuk permintaan non-browser. Yang dipakai host launcher, sama seperti aplikasi Epic Launcher.
+- Bentuk harga tidak seragam: Indonesia memakai rupiah dikali 100 (`20699900` = Rp206.999), Amerika memakai sen (`399` = $3.99). `fmtPrice` kadang null, formatter menebak dari `--cc`.
+- Yang belum: klaim otomatis, pustaka akun, riwayat pesanan. Itu butuh OAuth Epic.
+
 ## Kredit
 
 `nyx about` menampilkan ini di terminal:
@@ -235,6 +253,7 @@ Lisensi menutupi **kode** proyek ini. API operator tetap milik IOH; pemakaian en
 | `bima` | Tri / Indosat Ooredoo Hutchison | ✅ aktif |
 | `tsel` | Telkomsel (MyTelkomsel) | ✅ aktif |
 | `steam` | Toko Steam — cari, harga, diskon, pantau | ✅ aktif |
+| `epic` | Epic Games — gratis mingguan, cari, diskon | ✅ aktif |
 | `im3` | Indosat (myIM3) | rencana — client riset sudah ada (`myim3.mjs`) |
 
 Node 18+, tanpa dependency. Sudah diuji pada Bima+ **5.18.0** dengan nomor Tri sungguhan, MyTelkomsel 9.4.1 dengan nomor Telkomsel sungguhan, dan toko Steam region ID.
