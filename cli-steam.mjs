@@ -24,6 +24,7 @@ import { BRAND, creditLine } from './lib/brand.mjs';
 import {
   search, appInfo, specials, news, pantau, daftarPantau, hapusPantau,
   pemainSekarang, hargaPasar, profil, daftarToko,
+  bacaApiKey, simpanApiKey, profilApi, daftarGame, daftarTeman, capaian,
   fmtMoney, SteamError, NYX_DIR, WATCH_PATH,
 } from './lib/steam.mjs';
 
@@ -65,6 +66,13 @@ ${garis('─')}
   pasar <appid> <item>     harga item Community Market
   profil <steamid|nama>    profil publik Steam
   terlaris / baru / segera daftar dari toko
+
+  --- dengan API key (gratis di steamcommunity.com/dev/apikey) ---
+  api <kunci>              simpan API key (mode 600)
+  akun <steamid64>         profil resmi + sedang main apa
+  game <steamid64>         daftar game + jam main
+  teman <steamid64>        daftar teman
+  capaian <steamid64> <appid>
 
   Flag umum: --json  --cc=id|us|sg  (default: id)
 
@@ -175,6 +183,52 @@ const cmdHapus = (appid) => {
   console.log(ok ? `Dihapus dari pantauan: ${appid}` : `Tidak ada di pantauan: ${appid}`);
 };
 
+const cmdApi = (kunci) => {
+  simpanApiKey(kunci);
+  console.log('API key tersimpan di ~/.nyx/steam-apikey (mode 600).');
+};
+
+const cmdAkun = async (id) => {
+  const r = (await profilApi(id))[0];
+  if (!r) return console.log('Profil tidak ditemukan.');
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const lines = [
+    ` ${r.nama}  (${r.steamId64})`,
+    '',
+    ` Dibuat      ${r.dibuat || '—'}`,
+    ` Terakhir    ${r.terakhirOnline || '—'}`,
+    ` Negara      ${r.negara || '—'}`,
+    ` Status      ${r.sedangMain ? `sedang main ${r.sedangMain.nama}` : 'tidak sedang main'}`,
+  ];
+  tulisHasil(box('Akun Steam', lines));
+};
+
+const cmdGame = async (id) => {
+  const r = await daftarGame(id);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const lines = [` ${r.jumlah} game · ${new Intl.NumberFormat('id-ID').format(r.totalJam)} jam total`, ''];
+  r.items.slice(0, 15).forEach((g) => lines.push(` ${String(g.jam).padStart(6)} jam  ${g.name.slice(0, 40)}`));
+  tulisHasil(box('Koleksi Steam', lines));
+};
+
+const cmdTeman = async (id) => {
+  const r = await daftarTeman(id);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const profilTeman = r.length ? await profilApi(r.slice(0, 30)).catch(() => []) : [];
+  const lines = [` ${r.length} teman`, ''];
+  profilTeman.forEach((t) => lines.push(` ${t.nama.slice(0, 34).padEnd(34)} ${t.sedangMain ? t.sedangMain.nama.slice(0, 24) : ''}`));
+  tulisHasil(box('Teman', lines));
+};
+
+const cmdCapaian = async (id, appid) => {
+  const r = await capaian(id, appid);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const persen = r.total ? Math.round((r.terbuka / r.total) * 100) : 0;
+  const lines = [` ${r.terbuka}/${r.total} terbuka (${persen}%)`, ''];
+  r.items.filter((a) => a.achieved === 1).slice(0, 10).forEach((a) => lines.push(` ✔ ${a.name || a.apiname}`));
+  tulisHasil(box(`Pencapaian · appid ${r.appid}`, lines));
+};
+
 const cmdPemain = async (appid) => {
   const r = await pemainSekarang(appid);
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
@@ -270,6 +324,11 @@ const main = async () => {
     if (cmd === 'terlaris') return await cmdDaftarToko('top_sellers');
     if (cmd === 'baru') return await cmdDaftarToko('new_releases');
     if (cmd === 'segera') return await cmdDaftarToko('coming_soon');
+    if (cmd === 'api') return cmdApi(arg1);
+    if (cmd === 'akun') return await cmdAkun(arg1);
+    if (cmd === 'game') return await cmdGame(arg1);
+    if (cmd === 'teman') return await cmdTeman(arg1);
+    if (cmd === 'capaian') return await cmdCapaian(arg1, sisa[2]);
     if (cmd === 'bantuan' || cmd === 'help' || cmd === 'about') return help();
     // kalau bukan perintah yang dikenal, anggap kata kunci pencarian
     return await cmdCari(sisa.join(' '));
