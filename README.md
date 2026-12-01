@@ -41,9 +41,10 @@ Status uji per 1 Des 2026, nomor 081225126143:
 | `beli` (QRIS) | ✅ teruji: order Rp2.500 → QR Midtrans → dibayar → masa aktif 21 → **26 Des 2026** |
 | `info` (tier GOLD, LOS 766 hari, ARPU Rp85.833) | ✅ data asli |
 | `poin` (12.105 · Gold, mutasi per bulan) | ✅ data asli |
-| `reward` (1.770 item, 177 halaman, 16 kota) | ✅ data asli; `--maks 12000` menyisir 5 halaman |
+| `reward` (1.770 item, 177 halaman, 16 kota) | ✅ data asli; `--maks 12000` menyisir 5 halaman; filter `category=Dine` |
 | `voucher` (13 nominal, 10K–100K) | ✅ data asli |
 | `riwayat` | ⚠️ endpoint jalan (`/api/payment-history`), tapi server balas `00001 Success without data` walau paket sudah aktif |
+| Tukar poin (redeem) | ❌ endpoint belum ketemu. `poin-catalog/v4/coupon` hidup tapi `LOYALTY_COUPON_NOT_FOUND`; `shopping-cart/create` minta `businessproductid`; `poin-catalog/v2` minta `keyword`+`poin_amount` lalu 500 |
 
 Perbedaan dengan modul bima: Telkomsel memakai CIAM + token OAuth, bukan JWT + `x-imi-*`; kuota dibagi per *bucket* (DATA/VOICE/SMS/MONETARY), dan poin memakai Telkomsel Poin (bukan BonsTri).
 
