@@ -11,12 +11,17 @@
 //   lirik <videoId>    lirik lagu
 //   artis <nama>       bio, lagu teratas, album
 //   album <judul>      daftar lagu dalam album
+//   genre [nama]      suasana & genre, atau isi satu genre
+//   baru              rilis baru: album, single, video
+//   terkait <id>      lagu terkait, playlist, artis serupa
+//   mix <id>          radio 50 lagu dari satu lagu
+//   saran <kata>      saran pencarian
 //   bantuan            menu ini
 //
 // Flag: --json, --maks N
 
 import { BRAND, creditLine } from './lib/brand.mjs';
-import { cari, cariJenis, tangga, lagu, lirik, artis, album, FILTER, YtmError } from './lib/ytm.mjs';
+import { cari, cariJenis, tangga, lagu, lirik, artis, album, genre, baru, terkait, mix, saran, YtmError } from './lib/ytm.mjs';
 
 const argv = process.argv.slice(2);
 const ambilFlag = (nama, bawaan = null) => {
@@ -56,6 +61,11 @@ ${garis('─')}
   lirik <videoId>    lirik lagu
   artis <nama>       bio, lagu teratas, album
   album <judul>      daftar lagu dalam album
+  genre [nama]      27 suasana/genre, atau isi satu genre
+  baru               rilis baru: album, single, video musik
+  terkait <videoId>  lagu terkait, playlist, artis serupa
+  mix <videoId>      radio 50 lagu dari satu lagu
+  saran <kata>       saran pencarian
   --jenis            filter pencarian: lagu|video|album|artis|playlist
   --json             keluaran mentah
   --maks N           batas hasil (bawaan 10)
@@ -149,6 +159,71 @@ const wrap = (teks, lebar) => {
   return hasil;
 };
 
+const cmdGenre = async (nama) => {
+  const r = await genre(nama);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  if (r.daftar) {
+    const baris = [];
+    for (let i = 0; i < r.daftar.length; i += 3) {
+      baris.push('  ' + r.daftar.slice(i, i + 3).map((x) => x.nama.padEnd(18).slice(0, 18)).join(''));
+    }
+    return console.log(bingkai(`Suasana & genre — ${r.total} pilihan`, baris));
+  }
+  const baris = [` ${r.nama}`];
+  for (const rak of r.rak.slice(0, 4)) {
+    baris.push('', ` ${rak.judul}`);
+    for (const it of rak.isi.slice(0, 6)) {
+      baris.push(`   ${String(it.judul || '').slice(0, 36).padEnd(36)} ${String(it.sub || it.artis || '').slice(0, 26)}`);
+    }
+  }
+  console.log(bingkai('Genre · YouTube Music', baris));
+};
+
+const cmdBaru = async () => {
+  const r = await baru();
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [];
+  for (const rak of r) {
+    baris.push(` ${rak.judul}`);
+    for (const it of rak.isi.slice(0, 8)) {
+      baris.push(`   ${String(it.judul || '').slice(0, 36).padEnd(36)} ${String(it.sub || it.artis || '').slice(0, 26)}`);
+    }
+    baris.push('');
+  }
+  console.log(bingkai('Rilis baru', baris.slice(0, -1)));
+};
+
+const cmdTerkait = async (id) => {
+  const r = await terkait(id);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [];
+  for (const rak of r.slice(0, 4)) {
+    baris.push(` ${rak.judul}`);
+    for (const it of rak.isi.slice(0, 6)) {
+      baris.push(`   ${String(it.judul || '').slice(0, 36).padEnd(36)} ${String(it.sub || it.artis || '').slice(0, 26)}`);
+    }
+    baris.push('');
+  }
+  console.log(bingkai('Terkait · YouTube Music', baris.slice(0, -1)));
+};
+
+const cmdMix = async (id) => {
+  const r = await mix(id);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [` ${r.jumlah} lagu dalam mix`, ''];
+  r.lagu.slice(0, 15).forEach((x, i) => {
+    baris.push(` ${String(i + 1).padStart(2)}. ${String(x.judul).slice(0, 38).padEnd(38)} ${String(x.artis || '').slice(0, 22)} ${x.durasi || ''}`);
+  });
+  console.log(bingkai('Mix radio', baris));
+};
+
+const cmdSaran = async (kata) => {
+  const r = await saran(kata);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  if (!r.length) return console.log('Tidak ada saran.');
+  console.log(bingkai(`Saran untuk "${kata}"`, r.map((x) => ' ' + x)));
+};
+
 const cmdLagu = async (id) => {
   const r = await lagu(id);
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
@@ -173,6 +248,11 @@ const main = async () => {
     if (cmd === 'lirik' || cmd === 'lyrics') return await cmdLirik(sisa[1]);
     if (cmd === 'artis' || cmd === 'artist') return await cmdArtis(sisa.slice(1).join(' '));
     if (cmd === 'album') return await cmdAlbum(sisa.slice(1).join(' '));
+    if (cmd === 'genre') return await cmdGenre(sisa.slice(1).join(' ') || null);
+    if (cmd === 'baru' || cmd === 'new') return await cmdBaru();
+    if (cmd === 'terkait' || cmd === 'related') return await cmdTerkait(sisa[1]);
+    if (cmd === 'mix' || cmd === 'radio') return await cmdMix(sisa[1]);
+    if (cmd === 'saran' || cmd === 'suggest') return await cmdSaran(sisa.slice(1).join(' '));
     if (cmd === 'bantuan' || cmd === 'help') return bantuan();
     return await cmdCari(sisa.join(' '));
   } catch (err) {
