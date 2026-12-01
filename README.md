@@ -52,6 +52,35 @@ Status uji per 1 Des 2026, nomor 081225126143:
 
 Perbedaan dengan modul bima: Telkomsel memakai CIAM + token OAuth, bukan JWT + `x-imi-*`; kuota dibagi per *bucket* (DATA/VOICE/SMS/MONETARY), dan poin memakai Telkomsel Poin (bukan BonsTri).
 
+## Modul steam — baru
+
+Toko Steam tanpa API key dan tanpa login. Semua data dari endpoint publik `store.steampowered.com` dan `api.steampowered.com`.
+
+```bash
+node dist/nyx-steam.mjs cari hades            # cari aplikasi, sudah berikut harga
+node dist/nyx-steam.mjs info 1145360          # detail: harga, genre, platform, Metacritic
+node dist/nyx-steam.mjs diskon --maks 10      # yang sedang diskon, urut persentase
+node dist/nyx-steam.mjs pantau 1145360        # catat harga saat ini
+node dist/nyx-steam.mjs pantau 1145360 --target 50000   # tandai batas harga
+node dist/nyx-steam.mjs daftar                # semua yang dipantau
+node dist/nyx-steam.mjs hapus 1145360
+node dist/nyx-steam.mjs berita 1145360 --n 5
+```
+
+Flag umum: `--json` untuk keluaran mentah, `--cc=id|us|sg` untuk region harga.
+
+Catatan:
+
+- Harga dari Steam dikirim dalam satuan minor (sen), jadi `59900000` = Rp599.000. Formatter menangani ini.
+- `pantau` menyimpan riwayat di `~/.nyx/steam-watch.json` (mode 600). Steam tidak punya endpoint harga historis, jadi riwayat dibangun dari catatan sendiri, maksimal 180 titik per appid.
+- Kalau `--target` ditentukan, `pantau` keluar dengan **kode 1** saat harga belum menyentuh target, dan **0** saat tercapai — praktis untuk cron:
+
+```bash
+*/6 * * * * node ~/.nyx/nyx-steam.mjs pantau 1245620 --target 350000 || true
+```
+
+Hasil uji 1 Des 2026 (region ID): pencarian, detail, diskon, pantau, riwayat, dan berita semuanya mengembalikan data asli. Harga Hades Rp51.749 (−75%) terverifikasi cocok dengan halaman tokonya.
+
 ## Kredit
 
 `nyx about` menampilkan ini di terminal:
@@ -179,13 +208,14 @@ Lisensi menutupi **kode** proyek ini. API operator tetap milik IOH; pemakaian en
 
 ## Modul
 
-| Modul | Operator | Status |
+| Modul | Cakupan | Status |
 |---|---|---|
 | `bima` | Tri / Indosat Ooredoo Hutchison | ✅ aktif |
-| `tsel` | Telkomsel (MyTelkomsel) | rencana — client riset sudah ada (`/root/telco/mytelkomsel.mjs`) |
-| `im3` | Indosat (myIM3) | rencana — client riset sudah ada (`~/.hermes/.../myim3.mjs`) |
+| `tsel` | Telkomsel (MyTelkomsel) | ✅ aktif |
+| `steam` | Toko Steam — cari, harga, diskon, pantau | ✅ aktif |
+| `im3` | Indosat (myIM3) | rencana — client riset sudah ada (`myim3.mjs`) |
 
-Node 18+, tanpa dependency. Sudah diuji pada Bima+ **5.18.0** dengan nomor Tri sungguhan.
+Node 18+, tanpa dependency. Sudah diuji pada Bima+ **5.18.0** dengan nomor Tri sungguhan, MyTelkomsel 9.4.1 dengan nomor Telkomsel sungguhan, dan toko Steam region ID.
 
 ## Pasang
 
