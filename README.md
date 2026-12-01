@@ -24,6 +24,8 @@ nyx tsel detail <id>         # detail paket
 nyx tsel info                # tier, LOS, ARPU
 nyx tsel poin                # poin + mutasi terakhir
 nyx tsel reward [hal]        # katalog reward poin (--maks N, --kategori X)
+nyx tsel profil              # brand, priceplan, masa aktif (--puk untuk PUK)
+nyx tsel game                # 75 voucher game (--cari <kata>)
 nyx tsel voucher             # 13 voucher fisik
 nyx tsel riwayat             # riwayat transaksi
 nyx tsel beli <id>           # QRIS: keluar order id + link gambar QR (berlaku 30 menit)
@@ -42,6 +44,8 @@ Status uji per 1 Des 2026, nomor 081225126143:
 | `info` (tier GOLD, LOS 766 hari, ARPU Rp85.833) | ✅ data asli |
 | `poin` (12.105 · Gold, mutasi per bulan) | ✅ data asli |
 | `reward` (1.770 item, 177 halaman, 16 kota) | ✅ data asli; `--maks 12000` menyisir 5 halaman; filter `category=Dine` |
+| `profil` (simPATI, PP Telkomsel Lite New Sales, grace 26/12/2026) | ✅ data asli, PUK disamarkan |
+| `game` (75 game: ML, FF, Google Play, Roblox) | ✅ data asli |
 | `voucher` (13 nominal, 10K–100K) | ✅ data asli |
 | `riwayat` | ⚠️ endpoint jalan (`/api/payment-history`), tapi server balas `00001 Success without data` walau paket sudah aktif |
 | Tukar poin (redeem) | ❌ endpoint belum ketemu. `poin-catalog/v4/coupon` hidup tapi `LOYALTY_COUPON_NOT_FOUND`; `shopping-cart/create` minta `businessproductid`; `poin-catalog/v2` minta `keyword`+`poin_amount` lalu 500 |

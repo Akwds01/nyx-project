@@ -442,7 +442,7 @@ const UI_CTX = {
   tsel: {
     hasSession: () => { try { return fs.existsSync(TSEL_SESSION_PATH); } catch { return false; } },
     login: tselLogin, verify: tselVerify, status: tselStatus, paket: tselPaket,
-    beli: tselBeli, info: tselInfo, voucher: tselVoucher, riwayat: tselRiwayat, poin: tselPoin, reward: tselReward,
+    beli: tselBeli, info: tselInfo, voucher: tselVoucher, riwayat: tselRiwayat, poin: tselPoin, reward: tselReward, profil: tselProfil, game: tselGame,
     logout: () => { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} },
   },
 };
@@ -684,6 +684,40 @@ async function tselPoin() {
   out({ ok: true, poin: p.loyalty_points ?? 0, hangus: h.poinExpireDate, riwayat: rows });
 }
 
+async function tselProfil() {
+  const c = tselNeedSession();
+  const d = await c.profileFull();
+  const p = d.profiles ?? {};
+  const puk = flagValue('--puk') ? `${p.puk1 ?? '-'} / ${p.puk2 ?? '-'}` : '••••••••';
+  const W = 46;
+  const vlen = (t) => String(t).replace(/\x1b\[[0-9;]*m/g, '').length;
+  const row = (l) => `${BOX.v} ${l}${' '.repeat(Math.max(1, W - 2 - vlen(l)))} ${BOX.v}`;
+  const judul = `Profil · ${localMsisdn(c.msisdn)}`;
+  line(`${BOX.tl}${BOX.h} ${judul} ${BOX.h.repeat(Math.max(1, W - judul.length - 3))}${BOX.tr}`);
+  line(row('Brand       ' + (p.brand ?? '-')));
+  line(row('Paket       ' + String(p.priceplan ?? '-').slice(0, 30)));
+  line(row('Tipe        ' + (p.isPrepaid ? 'prabayar' : p.isPostpaid ? 'pascabayar' : '-')));
+  line(row('Masa aktif  ' + (p.gracedate ?? '-')));
+  line(row('Berakhir    ' + (p.cancel_date ?? '-')));
+  line(row('PUK         ' + puk));
+  line(`${BOX.bl}${BOX.h.repeat(W - 1)}${BOX.br}`);
+  if (!flagValue('--puk')) line(C.dim('  PUK disamarkan — tampilkan dengan: nyx tsel profil --puk'));
+  out({ ok: true, msisdn: c.msisdn, ...p });
+}
+
+async function tselGame() {
+  const c = tselNeedSession();
+  const list = await c.games();
+  const kata = String(flagValue('--cari') || '').toLowerCase();
+  const hasil = kata ? list.filter((g) => String(g.name).toLowerCase().includes(kata)) : list;
+  line(C.bold(`Voucher game (${hasil.length}/${list.length})`) + C.dim('  harga mulai'));
+  for (const g of hasil.slice(0, 20)) {
+    line(`  ${pad(String(g.name).slice(0, 28), 29)} ${pad(g.price ? rupiah(g.price) : '-', 11)} ${C.dim(String(g.ref ?? '').slice(0, 12))}`);
+  }
+  if (hasil.length > 20) line(C.dim(`  … ${hasil.length - 20} lagi, persempit: --cari <kata>`));
+  out({ ok: true, games: hasil });
+}
+
 async function tselReward(halaman = 1, kata = '') {
   const c = tselNeedSession();
   const maks = flagValue('--maks') ? Number(flagValue('--maks')) : null;
@@ -746,6 +780,8 @@ async function tselMain(command, args) {
     case 'voucher': await tselVoucher(); break;
     case 'poin': await tselPoin(); break;
     case 'reward': await tselReward(Number(args[0]) || 1, args[1] ?? ''); break;
+    case 'profil': await tselProfil(); break;
+    case 'game': await tselGame(); break;
     case 'riwayat': await tselRiwayat(); break;
     case 'beli': await tselBeli(args[0], args[1] || 'qris'); break;
     case 'logout': { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} line('Sesi tsel dihapus.'); break; }
@@ -760,6 +796,8 @@ async function tselMain(command, args) {
       line('  nyx tsel voucher          voucher fisik (13 nominal)');
       line('  nyx tsel poin             poin + mutasi terakhir');
       line('  nyx tsel reward [hal]     katalog reward poin --maks N --kategori X');
+      line('  nyx tsel profil           brand, paket, masa aktif (--puk)');
+      line('  nyx tsel game             voucher game --cari <kata>');
       line('  nyx tsel riwayat          riwayat transaksi');
       line('  nyx tsel beli <id>        beli paket (qris)');
       line('  nyx tsel logout           hapus sesi');
