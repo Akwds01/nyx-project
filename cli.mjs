@@ -601,11 +601,35 @@ async function tselDetail(id) {
 async function tselBeli(id, method = 'qris') {
   if (!id) return fail(new Error('Perlu id paket: nyx tsel beli <id>'));
   const c = tselNeedSession();
-  if (dryRun) return out({ ok: true, dryRun: true, offerId: id, method });
-  const r = await c.buy({ offerId: id, paymentMethod: method });
-  line(C.green('✓ Permintaan pembelian dikirim'));
-  line(JSON.stringify(r.data, null, 2).slice(0, 1200));
-  out({ ok: true, order: r.data });
+  const d = await c.packageDetail(id).catch(() => null);
+  const harga = d?.offer?.price ? Number(d.offer.price) : null;
+
+  if (dryRun) {
+    line(C.yellow('DRY RUN — tidak ada request dikirim.'));
+    line(JSON.stringify({ offerId: id, paymentMethod: method, harga }, null, 2));
+    return out({ ok: true, dryRun: true, offerId: id, method });
+  }
+
+  line(C.dim(`Membuat tagihan ${String(method).toUpperCase()}${harga ? ' — ' + rupiah(harga) : ''} …`));
+  let r;
+  try { r = await c.buy({ offerId: id, paymentMethod: method }); }
+  catch (e) { return fail(Object.assign(new Error('Pembelian ditolak'), { code: e.code, details: String(e.details ?? e.message).slice(0, 300) })); }
+
+  const x = r.data ?? {};
+  const ok = String(x.reasoncode ?? '') === '00' || String(x.transactionstatus ?? '') === '00';
+  const menit = Math.round(Number(x.countDown ?? 0) / 60);
+  line(ok ? C.green('✓ Tagihan dibuat') : C.yellow('Respons: ' + (x.transactiondesc ?? x.reason ?? '-')));
+  if (x.orderid) line(`  Order ID  : ${x.orderid}`);
+  if (x.qrURL) {
+    line(`  Berlaku   : ${menit} menit`);
+    line(`  Admin fee : ${rupiah(Number(x.adminFee ?? 0))}`);
+    line('');
+    line(C.bold('QR (buka di HP, lalu bayar dari aplikasi e-wallet / m-banking):'));
+    line('  ' + C.cyan(x.qrURL));
+  }
+  line('');
+  line(C.dim('Setelah dibayar, cek paket aktif: nyx tsel status'));
+  out({ ok, order: x });
 }
 
 async function tselMain(command, args) {
