@@ -1,0 +1,376 @@
+#!/usr/bin/env node
+// NYX PROJECT — modul ytm (YouTube Music) · satu file
+// Author  : Akwila Dimas  ·  https://github.com/Akwds01
+// Telegram: https://t.me/nyx_projectss  ·  WhatsApp: https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y
+// Sumber  : music.youtube.com/youtubei/v1 (WEB_REMIX), kunci dari halaman publik
+// License : MIT (2026, Akwila Dimas) — bebas dipakai/diubah/dibagikan dengan notice
+// Hasil build dari cli-ytm.mjs + lib/{ytm,brand}.mjs
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+/* =========================== BRAND =========================== */
+// Identitas & kredit NYX PROJECT. Isi link di sini — otomatis muncul di
+// `nyx about`, banner, dan README. Bisa juga lewat env: NYX_AUTHOR, NYX_GITHUB,
+// NYX_WA, NYX_TG, NYX_TG_PERSONAL.
+const BRAND = {
+  name: 'NYX PROJECT',
+  tagline: 'terminal toolkit',
+  version: '1.0.0',
+  author: process.env.NYX_AUTHOR || 'Akwila Dimas',
+  github: process.env.NYX_GITHUB || 'https://github.com/Akwds01',
+  waChannel: process.env.NYX_WA || 'https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y',
+  telegram: process.env.NYX_TG || 'https://t.me/nyx_projectss',            // channel NYX
+  telegramPersonal: process.env.NYX_TG_PERSONAL || 'https://t.me/NYX_PROJECTS', // kontak/akun
+  refs: [
+    ['vermaysha/bima-plus', 'https://github.com/vermaysha/bima-plus'],
+    ['0xtbug/telbot', 'https://github.com/0xtbug/telbot'],
+    ['Najihh/EnQuota', 'https://github.com/Najihh/EnQuota'],
+    ['gist myIM3 (ayashiiiyo)', 'https://gist.github.com/ayashiiiyo/e2561dddd66e1259a17b3eac28c47b55'],
+  ],
+};
+
+/** Baris kredit ringkas untuk banner/help. */
+const creditLine = () => {
+  const bits = [`by ${BRAND.author}`];
+  if (BRAND.github) bits.push(BRAND.github.replace(/^https?:\/\//, ''));
+  if (BRAND.telegram) bits.push('t.me/nyx_projectss');
+  return bits.join(' · ');
+};
+
+
+/* =========================== EPIC =========================== */
+// NYX PROJECT — klien YouTube Music (tanpa login, tanpa OAuth)
+// Author  : Akwila Dimas · https://github.com/Akwds01
+// Telegram: https://t.me/nyx_projectss · WhatsApp: https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y
+// Sumber  : music.youtube.com/youtubei/v1 (WEB_REMIX), kunci diambil dari halaman publik
+// License : MIT (2026, Akwila Dimas)
+//
+// Cara kerja: halaman music.youtube.com membawa INNERTUBE_API_KEY dan clientVersion
+// di HTML-nya. Keduanya dipakai untuk memanggil endpoint internal yang sama dengan
+// yang dipakai web. Tidak ada kunci rahasia, dan kunci bisa berputar kapan saja,
+// jadi nilainya diambil ulang dan disimpan sementara di ~/.nyx/ytm-config.json.
+
+
+const BASE = 'https://music.youtube.com';
+const CONFIG_PATH = path.join(os.homedir(), '.nyx', 'ytm-config.json');
+const TIMEOUT_MS = Number(process.env.YTM_TIMEOUT_MS || 25000);
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const UMUR_CACHE = 6 * 60 * 60 * 1000;
+
+class YtmError extends Error {
+  constructor(message, extra = {}) {
+    super(message);
+    this.name = 'YtmError';
+    Object.assign(this, extra);
+  }
+}
+
+/* ------------------------------------------------------------ konfigurasi */
+
+const bacaCache = () => {
+  try {
+    const d = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+    if (d && d.key && d.cv && Date.now() - (d.at || 0) < UMUR_CACHE) return d;
+  } catch {}
+  return null;
+};
+
+const simpanCache = (data) => {
+  try {
+    fs.mkdirSync(path.dirname(CONFIG_PATH), { recursive: true });
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify(data), { mode: 0o600 });
+  } catch {}
+};
+
+const konfigurasi = async ({ paksa = false } = {}) => {
+  if (!paksa) {
+    const cache = bacaCache();
+    if (cache) return cache;
+  }
+  let html;
+  try {
+    const res = await fetch(BASE + '/', { headers: { 'User-Agent': UA, 'Accept-Language': 'id-ID,id;q=0.9' } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    html = await res.text();
+  } catch (err) {
+    throw new YtmError(`Gagal membuka music.youtube.com: ${err.message}`, { code: 'NETWORK' });
+  }
+  const key = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
+  const cv = html.match(/"clientVersion":"([0-9.]+)"/)?.[1];
+  if (!key || !cv) throw new YtmError('Kunci internal tidak ditemukan di halaman.', { code: 'NO_KEY' });
+  const data = { key, cv, at: Date.now() };
+  simpanCache(data);
+  return data;
+};
+
+const panggil = async (jalur, isi, { ulang = true } = {}) => {
+  const konf = await konfigurasi();
+  const body = {
+    context: { client: { clientName: 'WEB_REMIX', clientVersion: konf.cv, hl: 'id', gl: 'ID' } },
+    ...isi,
+  };
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(`${BASE}/youtubei/v1/${jalur}?key=${konf.key}&prettyPrint=false`, {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': UA,
+        'Origin': BASE,
+        'Referer': BASE + '/',
+        'X-YouTube-Client-Name': '67',
+        'X-YouTube-Client-Version': konf.cv,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      // kunci bisa kedaluwarsa: ambil ulang sekali
+      if (ulang && (res.status === 400 || res.status === 403)) {
+        await konfigurasi({ paksa: true });
+        return panggil(jalur, isi, { ulang: false });
+      }
+      throw new YtmError(`YouTube Music membalas HTTP ${res.status}`, { code: 'HTTP', status: res.status });
+    }
+    return await res.json();
+  } catch (err) {
+    if (err instanceof YtmError) throw err;
+    throw new YtmError(`Gagal memanggil ${jalur}: ${err.message}`, { code: 'NETWORK' });
+  } finally {
+    clearTimeout(t);
+  }
+};
+
+/* ----------------------------------------------------------------- parser */
+
+const teksRuns = (node) => {
+  const runs = node?.runs;
+  if (Array.isArray(runs)) return runs.map((r) => r.text).join('');
+  return node?.simpleText || '';
+};
+
+function* cariNode(obj, kunci) {
+  if (!obj || typeof obj !== 'object') return;
+  if (Array.isArray(obj)) {
+    for (const x of obj) yield* cariNode(x, kunci);
+    return;
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === kunci) yield v;
+    yield* cariNode(v, kunci);
+  }
+}
+
+/**
+ * Satu baris hasil. Susunan kolomnya tidak tetap:
+ *   kolom[0] judul · kolom[1] "artis • album •" · kolom[2] jumlah pemutaran (kadang ada)
+ * Durasi hanya muncul di fixedColumns pada sebagian daftar.
+ */
+const keBaris = (r) => {
+  const kolom = (r.flexColumns || []).map((c) => teksRuns(c.musicResponsiveListItemFlexColumnRenderer?.text));
+  const tetap = (r.fixedColumns || []).map((c) => teksRuns(c.musicResponsiveListItemFixedColumnRenderer?.text));
+  const judul = kolom[0] || '';
+  const bagian = (kolom[1] || '').split('•').map((x) => x.trim()).filter(Boolean);
+  const sisa = kolom[2] || '';
+  const pemutaran = /pemutaran|views|ditonton/i.test(sisa) ? sisa : null;
+  const videoId = r.playlistItemData?.videoId || null;
+  return {
+    judul,
+    artis: bagian[0] || null,
+    album: bagian[1] || null,
+    durasi: tetap[0] || null,
+    pemutaran,
+    videoId,
+    url: videoId ? `https://music.youtube.com/watch?v=${videoId}` : null,
+  };
+};
+
+/* ---------------------------------------------------------------- perintah */
+
+/** Pencarian lagu. params "EgWKAQIIAWoM…" = filter lagu. */
+const cari = async (kata, { jumlah = 10 } = {}) => {
+  const q = String(kata || '').trim();
+  if (!q) throw new YtmError('Kata kunci kosong.', { code: 'BAD_INPUT' });
+  const data = await panggil('search', { query: q, params: 'EgWKAQIIAWoMEA4QChADEAQQCRAF' });
+  const hasil = [];
+  for (const shelf of cariNode(data, 'musicShelfRenderer')) {
+    for (const item of shelf.contents || []) {
+      const r = item.musicResponsiveListItemRenderer;
+      if (r) hasil.push(keBaris(r));
+    }
+  }
+  return hasil.slice(0, Math.min(Number(jumlah) || 10, 30));
+};
+
+/** Tangga lagu dan daftar lain dari halaman charts. */
+const tangga = async () => {
+  const data = await panggil('browse', { browseId: 'FEmusic_charts' });
+  const rak = [];
+  for (const c of cariNode(data, 'musicCarouselShelfRenderer')) {
+    const judul = teksRuns(c.header?.musicCarouselShelfBasicHeaderRenderer?.title);
+    const isi = [];
+    for (const item of c.contents || []) {
+      const dua = item.musicTwoRowItemRenderer;
+      const satu = item.musicResponsiveListItemRenderer;
+      if (dua) {
+        isi.push({
+          judul: teksRuns(dua.title),
+          sub: teksRuns(dua.subtitle),
+          url: dua.navigationEndpoint?.browseEndpoint?.browseId || dua.navigationEndpoint?.watchEndpoint?.videoId || null,
+        });
+      } else if (satu) {
+        isi.push(keBaris(satu));
+      }
+    }
+    if (isi.length) rak.push({ judul: judul || 'tanpa judul', isi });
+  }
+  return rak;
+};
+
+/** Detail satu lagu lewat endpoint next (judul, artis, durasi, album). */
+const lagu = async (videoId) => {
+  const id = String(videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,}$/.test(id)) throw new YtmError('videoId tidak wajar.', { code: 'BAD_INPUT' });
+  const data = await panggil('next', { videoId: id });
+  let judul = null, artis = null, album = null, durasi = null;
+  for (const v of cariNode(data, 'playlistPanelVideoRenderer')) {
+    if (!judul) {
+      judul = teksRuns(v.title);
+      artis = (v.shortBylineText?.runs || []).map((r) => r.text).filter((t) => !t.includes('•')).join(', ') || null;
+      durasi = teksRuns(v.lengthText);
+    }
+  }
+  for (const h of cariNode(data, 'musicResponsiveHeaderRenderer')) {
+    judul = judul || teksRuns(h.title);
+    if (!artis) artis = (h.subtitle?.runs || []).map((r) => r.text).join('') || null;
+  }
+  for (const s of cariNode(data, 'musicDescriptionShelfRenderer')) {
+    album = album || teksRuns(s.description);
+  }
+  return { videoId: id, judul, artis, durasi, album, url: `https://music.youtube.com/watch?v=${id}` };
+};
+
+
+/* ============================ CLI ============================ */
+// NYX PROJECT — CLI modul ytm (YouTube Music)
+// Author  : Akwila Dimas · https://github.com/Akwds01
+// Telegram: https://t.me/nyx_projectss · WhatsApp: https://whatsapp.com/channel/0029VbEMMAQHbFUzKKOE5o0Y
+// License : MIT (2026, Akwila Dimas)
+//
+// Perintah:
+//   cari <kata>        cari lagu
+//   tangga             tangga lagu dan daftar dari halaman charts
+//   lagu <videoId>     detail satu lagu
+//   bantuan            menu ini
+//
+// Flag: --json, --maks N
+
+
+const argv = process.argv.slice(2);
+const ambilFlag = (nama, bawaan = null) => {
+  const i = argv.findIndex((a) => a === `--${nama}` || a.startsWith(`--${nama}=`));
+  if (i < 0) return bawaan;
+  const a = argv[i];
+  if (a.includes('=')) return a.split('=').slice(1).join('=');
+  const next = argv[i + 1];
+  return next && !next.startsWith('--') ? next : true;
+};
+const posisi = () => {
+  const keluar = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      if (!a.includes('=') && argv[i + 1] && !argv[i + 1].startsWith('--')) i++;
+      continue;
+    }
+    keluar.push(a);
+  }
+  return keluar;
+};
+
+const JSON_OUT = argv.includes('--json');
+const MAKS = Number(ambilFlag('maks', 10)) || 10;
+const W = Math.min(process.stdout.isTTY ? (process.stdout.columns || 76) : 76, 86);
+const garis = (c = '─') => c.repeat(W);
+const bingkai = (judul, baris) => [garis('─'), ` ${judul}`, garis('─'), ...baris, garis('─')].join('\n');
+
+const bantuan = () => console.log(`
+${BRAND.name} · ytm ${BRAND.tagline}
+${garis('─')}
+
+  cari <kata>        cari lagu di YouTube Music
+  tangga             tangga lagu + daftar dari halaman charts
+  lagu <videoId>     detail satu lagu
+  --json             keluaran mentah
+  --maks N           batas hasil (bawaan 10)
+
+  Contoh:
+    node cli-ytm.mjs cari "frieren opening"
+    node cli-ytm.mjs tangga
+    node cli-ytm.mjs lagu M4-XU0a2hf0
+
+  ${creditLine()}
+`);
+
+const cmdCari = async (kata) => {
+  const r = await cari(kata, { jumlah: MAKS });
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  if (!r.length) return console.log(`Tidak ada hasil untuk "${kata}".`);
+  const baris = [];
+  r.forEach((x, i) => {
+    const kanan = [x.durasi, x.album, x.pemutaran].filter(Boolean).join(' · ');
+    baris.push(` ${String(i + 1).padStart(2)}. ${x.judul.slice(0, 44)}`);
+    baris.push(`     ${(x.artis || '—').slice(0, 40)}${kanan ? '  ·  ' + kanan : ''}`);
+    if (x.videoId) baris.push(`     music.youtube.com/watch?v=${x.videoId}`);
+  });
+  console.log(bingkai(`Hasil "${kata}" — ${r.length} lagu`, baris));
+};
+
+const cmdTangga = async () => {
+  const r = await tangga();
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  if (!r.length) return console.log('Halaman charts tidak mengembalikan daftar.');
+  const baris = [];
+  for (const rak of r.slice(0, 4)) {
+    baris.push(` ${rak.judul}`);
+    for (const it of rak.isi.slice(0, 8)) {
+      const ket = it.sub || it.artis || '';
+      baris.push(`   ${(it.judul || '').slice(0, 38).padEnd(38)} ${ket.slice(0, 26)}`);
+    }
+    baris.push('');
+  }
+  console.log(bingkai('Tangga lagu — YouTube Music ID', baris.slice(0, -1)));
+};
+
+const cmdLagu = async (id) => {
+  const r = await lagu(id);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const baris = [
+    ` ${r.judul || '(tanpa judul)'}`,
+    '',
+    ` Artis   ${r.artis || '—'}`,
+    ` Durasi  ${r.durasi || '—'}`,
+    ` Tautan  ${r.url}`,
+  ];
+  if (r.album) baris.push('', ...String(r.album).split('\n').slice(0, 3).map((l) => ' ' + l.slice(0, W - 3)));
+  console.log(bingkai('YouTube Music', baris));
+};
+
+const main = async () => {
+  const cmd = (argv.find((a) => !a.startsWith('--')) || 'bantuan').toLowerCase();
+  const sisa = posisi();
+  try {
+    if (cmd === 'cari' || cmd === 'search') return await cmdCari(sisa.slice(1).join(' '));
+    if (cmd === 'tangga' || cmd === 'charts') return await cmdTangga();
+    if (cmd === 'lagu' || cmd === 'song') return await cmdLagu(sisa[1]);
+    if (cmd === 'bantuan' || cmd === 'help') return bantuan();
+    return await cmdCari(sisa.join(' '));
+  } catch (err) {
+    console.error(`Gagal: ${err.message}`);
+    process.exitCode = err instanceof YtmError ? 2 : 3;
+  }
+};
+
+main();

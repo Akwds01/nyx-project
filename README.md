@@ -121,6 +121,24 @@ Catatan:
 - Bentuk harga tidak seragam: Indonesia memakai rupiah dikali 100 (`20699900` = Rp206.999), Amerika memakai sen (`399` = $3.99). `fmtPrice` kadang null, formatter menebak dari `--cc`.
 - Yang belum: klaim otomatis, pustaka akun, riwayat pesanan. Itu butuh OAuth Epic.
 
+
+## Modul ytm — baru
+
+YouTube Music tanpa login dan tanpa OAuth. Halaman publiknya membawa `INNERTUBE_API_KEY` dan `clientVersion`; keduanya dipakai untuk memanggil endpoint internal `youtubei/v1` yang sama dengan web.
+
+```bash
+node dist/nyx-ytm.mjs cari "frieren opening"
+node dist/nyx-ytm.mjs tangga
+node dist/nyx-ytm.mjs lagu M4-XU0a2hf0
+```
+
+Catatan:
+
+- Kunci berputar kapan saja, jadi diambil ulang saat kedaluwarsa dan disimpan 6 jam di `~/.nyx/ytm-config.json` (mode 600).
+- Susunan kolom hasil pencarian tidak tetap: judul, lalu `artis • album`, kadang disusul jumlah pemutaran. Durasi hanya ada di sebagian daftar.
+- Halaman `tangga` mengikuti wilayah koneksimu. Dari sandbox (Hong Kong) hasilnya tangga Hong Kong; dari jaringan Indonesia hasilnya tangga Indonesia.
+- Tidak ada fitur unduh. Modul ini hanya metadata dan tautan.
+
 ## Kredit
 
 `nyx about` menampilkan ini di terminal:
@@ -254,6 +272,7 @@ Lisensi menutupi **kode** proyek ini. API operator tetap milik IOH; pemakaian en
 | `tsel` | Telkomsel (MyTelkomsel) | ✅ aktif |
 | `steam` | Toko Steam — cari, harga, diskon, pantau | ✅ aktif |
 | `epic` | Epic Games — gratis mingguan, cari, diskon | ✅ aktif |
+| `ytm` | YouTube Music — cari lagu, tangga, detail | ✅ aktif |
 | `im3` | Indosat (myIM3) | rencana — client riset sudah ada (`myim3.mjs`) |
 
 Node 18+, tanpa dependency. Sudah diuji pada Bima+ **5.18.0** dengan nomor Tri sungguhan, MyTelkomsel 9.4.1 dengan nomor Telkomsel sungguhan, dan toko Steam region ID.
