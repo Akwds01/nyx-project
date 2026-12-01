@@ -12,6 +12,10 @@
 //   daftar                 semua yang dipantau
 //   hapus <appid>          berhenti memantau
 //   berita <appid> [--n N] berita terbaru
+//   pemain <appid>         jumlah pemain online sekarang
+//   pasar <appid> <item>   harga item Community Market
+//   profil <steamid|nama>  profil publik Steam
+//   terlaris / baru / segera
 //   bantuan                menu ini
 //
 // Flag umum: --json, --cc=<kode negara>
@@ -19,6 +23,7 @@
 import { BRAND, creditLine } from './lib/brand.mjs';
 import {
   search, appInfo, specials, news, pantau, daftarPantau, hapusPantau,
+  pemainSekarang, hargaPasar, profil, daftarToko,
   fmtMoney, SteamError, NYX_DIR, WATCH_PATH,
 } from './lib/steam.mjs';
 
@@ -56,6 +61,10 @@ ${garis('─')}
   daftar                   semua yang dipantau
   hapus <appid>            berhenti memantau
   berita <appid> [--n 5]   kabar terbaru dari game
+  pemain <appid>           jumlah pemain online sekarang
+  pasar <appid> <item>     harga item Community Market
+  profil <steamid|nama>    profil publik Steam
+  terlaris / baru / segera daftar dari toko
 
   Flag umum: --json  --cc=id|us|sg  (default: id)
 
@@ -166,6 +175,55 @@ const cmdHapus = (appid) => {
   console.log(ok ? `Dihapus dari pantauan: ${appid}` : `Tidak ada di pantauan: ${appid}`);
 };
 
+const cmdPemain = async (appid) => {
+  const r = await pemainSekarang(appid);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  let nama = `appid ${r.appid}`;
+  try { nama = (await appInfo(r.appid, { cc: CC })).name; } catch {}
+  tulisHasil(box(`Pemain online · ${nama}`,
+    [` ${new Intl.NumberFormat('id-ID').format(r.pemain)} orang sedang bermain`, ` dicatat ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`]));
+};
+
+const cmdPasar = async (appid, namaItem) => {
+  const r = await hargaPasar(appid, namaItem, { currency: Number(flag('cur', 1)) });
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const lines = [
+    ` ${r.item}`,
+    '',
+    ` Terendah  ${r.lowest ?? '—'}`,
+    ` Median    ${r.median ?? '—'}`,
+    ` Terjual   ${r.volume != null ? new Intl.NumberFormat('id-ID').format(r.volume) : '—'} dalam 24 jam`,
+  ];
+  tulisHasil(box(`Pasar · appid ${r.appid}`, lines));
+};
+
+const cmdProfil = async (id) => {
+  const r = await profil(id);
+  if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
+  const lines = [
+    ` ${r.nama || '—'}  (${r.steamId64 || '—'})`,
+    '',
+    ` Status    ${r.online || '—'}${r.status ? ' · ' + r.status : ''}`,
+    ` Privasi   ${r.privasi || '—'}`,
+    ` Level     ${r.level ?? '—'}`,
+    ` Terdaftar ${r.terdaftar || '—'}`,
+    ` Lokasi    ${r.lokasi || '—'}`,
+  ];
+  if (r.ringkasan) lines.push('', ...wrap(r.ringkasan, W - 3).map((l) => ' ' + l));
+  tulisHasil(box('Profil Steam', lines));
+};
+
+const cmdDaftarToko = async (jenis) => {
+  const maks = Number(flag('maks', 10));
+  const r = await daftarToko(jenis, { cc: CC });
+  if (JSON_OUT) return console.log(JSON.stringify(r.slice(0, maks), null, 1));
+  const judul = { top_sellers: 'Terlaris', new_releases: 'Rilis baru', coming_soon: 'Segera hadir', specials: 'Diskon' }[jenis];
+  if (!r.length) return console.log(`Tidak ada data untuk ${judul.toLowerCase()}.`);
+  const lines = r.slice(0, maks).map((it) =>
+    ` ${String(it.appid).padEnd(8)} ${it.name.slice(0, 36).padEnd(36)} ${it.hargaText ?? (it.rilis || '—')}`);
+  tulisHasil(box(`${judul} — ${CC.toUpperCase()}`, lines));
+};
+
 const cmdBerita = async (appid, n) => {
   const r = await news(appid, { count: n });
   if (JSON_OUT) return console.log(JSON.stringify(r, null, 1));
@@ -206,6 +264,12 @@ const main = async () => {
     if (cmd === 'daftar') return cmdDaftar();
     if (cmd === 'hapus') return cmdHapus(arg1);
     if (cmd === 'berita' || cmd === 'news') return await cmdBerita(arg1, Number(flag('n', 5)));
+    if (cmd === 'pemain' || cmd === 'players') return await cmdPemain(arg1);
+    if (cmd === 'pasar' || cmd === 'market') return await cmdPasar(arg1, sisa.slice(2).join(' '));
+    if (cmd === 'profil' || cmd === 'profile') return await cmdProfil(arg1);
+    if (cmd === 'terlaris') return await cmdDaftarToko('top_sellers');
+    if (cmd === 'baru') return await cmdDaftarToko('new_releases');
+    if (cmd === 'segera') return await cmdDaftarToko('coming_soon');
     if (cmd === 'bantuan' || cmd === 'help' || cmd === 'about') return help();
     // kalau bukan perintah yang dikenal, anggap kata kunci pencarian
     return await cmdCari(sisa.join(' '));

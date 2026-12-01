@@ -65,6 +65,10 @@ node dist/nyx-steam.mjs pantau 1145360 --target 50000   # tandai batas harga
 node dist/nyx-steam.mjs daftar                # semua yang dipantau
 node dist/nyx-steam.mjs hapus 1145360
 node dist/nyx-steam.mjs berita 1145360 --n 5
+node dist/nyx-steam.mjs pemain 730              # pemain online sekarang
+node dist/nyx-steam.mjs pasar 730 "AK-47 | Redline (Field-Tested)"   # harga pasar
+node dist/nyx-steam.mjs profil Valve            # profil publik
+node dist/nyx-steam.mjs terlaris / baru / segera
 ```
 
 Flag umum: `--json` untuk keluaran mentah, `--cc=id|us|sg` untuk region harga.
@@ -79,7 +83,25 @@ Catatan:
 */6 * * * * node ~/.nyx/nyx-steam.mjs pantau 1245620 --target 350000 || true
 ```
 
-Hasil uji 1 Des 2026 (region ID): pencarian, detail, diskon, pantau, riwayat, dan berita semuanya mengembalikan data asli. Harga Hades Rp51.749 (−75%) terverifikasi cocok dengan halaman tokonya.
+Hasil uji 1 Des 2026 (region ID): pencarian, detail, diskon, pantau, riwayat, berita, jumlah pemain, harga pasar, dan profil publik semuanya mengembalikan data asli. Harga Hades Rp51.749 (−75%) cocok dengan halaman tokonya; CS2 tercatat 955.011 pemain saat diuji.
+
+### Yang terbuka, yang tertutup
+
+| Data | Endpoint | Status |
+|---|---|---|
+| Harga & detail aplikasi | `/api/appdetails` | ✅ |
+| Pencarian toko | `/api/storesearch` | ✅ |
+| Diskon, terlaris, rilis baru, segera hadir | `/api/featuredcategories` | ✅ |
+| Berita | `ISteamNews/GetNewsForApp` | ✅ |
+| Pemain online | `ISteamUserStats/GetNumberOfCurrentPlayers` | ✅ |
+| Harga item pasar | `market/priceoverview` | ✅ |
+| Profil publik | `community/id|profiles/…?xml=1` | ✅ (sesuai privasi) |
+| Ulasan | `/appreviews` | ❌ 302 → halaman depan |
+| Daftar game di akun | `community/…/games?xml=1` | ❌ butuh login |
+| Wishlist | `/wishlist/…/wishlistdata/` | ❌ butuh login |
+| Pencapaian | `community/…/stats/…?xml=1` | ❌ butuh login |
+| Daftar seluruh aplikasi | `ISteamApps/GetAppList` | ❌ interface tidak ada lagi |
+| Kunci API (profil via API resmi) | `ISteamUser/GetPlayerSummaries` | butuh key gratis |
 
 ## Kredit
 
