@@ -19,11 +19,14 @@ import {
 } from './lib/bima.mjs';
 import { runInteractive } from './lib/ui.mjs';
 import { BRAND, creditLine } from './lib/brand.mjs';
+import { MyTelkomselClient, loadTselSession, saveTselSession, TSEL_SESSION_PATH, quotaListOf, offerListOf } from './lib/tsel.mjs';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 
 const rawArgs = process.argv.slice(2);
 // NUSA: `nusa bima status` == `nusa status` (nama provider boleh disebut dulu)
-const PROVIDERS = new Set(['bima', 'bimaplus', 'tri', 'ioh', 'nyx']);
+const PROVIDERS = new Set(['bima', 'bimaplus', 'tri', 'ioh', 'nyx', 'tsel', 'telkomsel']);
+const isTsel = ['tsel', 'telkomsel'].includes(String(rawArgs[0] ?? '').toLowerCase());
 if (PROVIDERS.has(String(rawArgs[0] ?? '').toLowerCase())) rawArgs.shift();
 const argv = rawArgs;
 const flags = new Set(argv.filter((a) => a.startsWith('--')));
@@ -74,7 +77,11 @@ function needSession() {
 }
 
 function fail(err) {
-  const e = err instanceof BimaError ? err : new BimaError(err.message);
+  const e = (err && err.code) ? err : new BimaError(err.message);
+  if (e.details && typeof e.details === 'string') {
+    const d = e.details.replace(/\s+/g, ' ').slice(0, 240);
+    console.error(C.dim('  detail: ' + d));
+  }
   console.error(C.red(`✖ ${e.message}`) + (e.code ? C.dim(` [${e.code}]`) : ''));
   process.exit(1);
 }
@@ -494,10 +501,141 @@ async function statusCard(c) {
   return { msisdn: c.msisdn, pulsa: balanceOf(d), kuota: sd, paket: pkgs, poin };
 }
 
+
+/* --------------------------------------------------------- modul tsel */
+const TSEL_PENDING = TSEL_SESSION_PATH.replace('tsel-session.json', 'tsel-pending.json');
+
+function tselNeedSession() {
+  const s = loadTselSession();
+  if (!s?.accessToken) {
+    console.error(C.red('Belum login (tsel).') + ' Jalankan: ' + C.bold('nyx tsel login 08xxxxxxxxxx'));
+    process.exit(2);
+  }
+  return MyTelkomselClient.fromSession(s);
+}
+
+async function tselLogin(number) {
+  if (!number) return fail(new Error('Nomor wajib: nyx tsel login 08xxxxxxxxxx'));
+  const c = new MyTelkomselClient({ msisdn: number });
+  line(C.dim('Meminta OTP ke CIAM Telkomsel…'));
+  let r;
+  try { r = await c.requestOtp(); }
+  catch (e) {
+    const d = String(e.details ?? '').replace(/\s+/g, ' ').slice(0, 200);
+    return fail(Object.assign(new Error(`OTP gagal (HTTP ${e.status})`), { code: e.code, details: d }));
+  }
+  fs.writeFileSync(TSEL_PENDING, JSON.stringify({ msisdn: c.msisdn, authId: r.authId, cookies: c.cookies, xDevice: c.xDevice }, null, 2), { mode: 0o600 });
+  line(C.green('✓ OTP dikirim ke ') + localMsisdn(c.msisdn));
+  line(C.dim('Lanjut: ') + C.bold('nyx tsel verify <kode-otp>'));
+  out({ ok: true, msisdn: c.msisdn, authId: r.authId });
+}
+
+async function tselVerify(otp) {
+  if (!otp) return fail(new Error('Kode OTP wajib: nyx tsel verify 123456'));
+  let p;
+  try { p = JSON.parse(fs.readFileSync(TSEL_PENDING, 'utf8')); } catch { return fail(new Error('Belum minta OTP. Jalankan: nyx tsel login <nomor>')); }
+  const c = new MyTelkomselClient({ msisdn: p.msisdn, cookies: p.cookies ?? {}, xDevice: p.xDevice });
+  c.authId = p.authId;
+  const t = await c.submitOtp(otp);
+  const where = saveTselSession(c.session());
+  try { fs.unlinkSync(TSEL_PENDING); } catch {}
+  line(C.green('✓ Login Telkomsel berhasil') + C.dim('  sesi: ' + where));
+  line(C.dim('access_token: ') + String(t.accessToken).slice(0, 12) + '…');
+  out({ ok: true, msisdn: c.msisdn, expiresIn: t.expiresIn });
+}
+
+async function tselStatus() {
+  const c = tselNeedSession();
+  const d = await c.dashboard();
+  const bal = d.balance ?? {};
+  const loy = d.loyalty?.profiles ?? {};
+  const quotas = quotaListOf(d.quota ?? {});
+
+  const tgl = (iso) => {
+    if (!iso) return '-';
+    const [y, m, dd] = String(iso).split('-');
+    const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    return dd && m ? `${Number(dd)} ${bulan[Number(m) - 1]} ${y}` : iso;
+  };
+  const W = 50;
+  const vlen = (t) => String(t).replace(/\x1b\[[0-9;]*m/g, '').length;
+  const row = (l, r = '') => `${BOX.v} ${l}${' '.repeat(Math.max(1, W - 2 - vlen(l) - vlen(r)))}${r} ${BOX.v}`;
+  const top = `${BOX.tl}${BOX.h} Telkomsel · ${localMsisdn(c.msisdn)} ${BOX.h.repeat(Math.max(1, W - 26))}${BOX.tr}`;
+  const sep = (t) => `${PLAIN ? '+' : '├'}${BOX.h} ${t} ${BOX.h.repeat(Math.max(1, W - t.length - 4))}${PLAIN ? '+' : '┤'}`;
+  const bot = `${BOX.bl}${BOX.h.repeat(W - 1)}${BOX.br}`;
+
+  line(top);
+  line(row('Pulsa', rupiah(Number(bal.balance ?? 0))));
+  line(row('Masa aktif', tgl(bal.expiry_date)));
+  if (loy.loyalty_points) line(row('Telkomsel Poin', `${loy.loyalty_points} · ${loy.loyalty_points_category ?? '-'}`));
+  if (quotas.length) {
+    line(sep('Kuota'));
+    for (const g of quotas) {
+      line(row(g.class, g.total ?? '-'));
+      for (const it of g.items) line(row('  ' + it.name, `${it.remaining} · ${tgl(it.expiry)}`));
+    }
+  }
+  line(bot);
+  line(C.dim('  Paket tersedia: nyx tsel paket'));
+  out({ ok: true, msisdn: c.msisdn, balance: bal, loyalty: loy, quota: quotas });
+}
+
+async function tselPaket() {
+  const c = tselNeedSession();
+  const list = await c.packages();
+  line(C.bold(`Paket tersedia — ${list.length}`));
+  for (const o of list.slice(0, 30)) {
+    line(`  ${pad(o.id, 12)} ${pad(o.name ?? '-', 30)} ${pad(rupiah(Number(o.price ?? 0)), 12)} ${pad(o.validity ?? '', 10)} ${C.dim(o.category ?? '')}`);
+  }
+  out({ ok: true, offers: list });
+}
+
+async function tselDetail(id) {
+  if (!id) return fail(new Error('Perlu id paket: nyx tsel detail <id>'));
+  const c = tselNeedSession();
+  const d = await c.packageDetail(id);
+  line(JSON.stringify(d, null, 2).slice(0, 2000));
+  out({ ok: true, detail: d });
+}
+
+async function tselBeli(id, method = 'qris') {
+  if (!id) return fail(new Error('Perlu id paket: nyx tsel beli <id>'));
+  const c = tselNeedSession();
+  if (dryRun) return out({ ok: true, dryRun: true, offerId: id, method });
+  const r = await c.buy({ offerId: id, paymentMethod: method });
+  line(C.green('✓ Permintaan pembelian dikirim'));
+  line(JSON.stringify(r.data, null, 2).slice(0, 1200));
+  out({ ok: true, order: r.data });
+}
+
+async function tselMain(command, args) {
+  switch (command) {
+    case 'login': await tselLogin(args[0]); break;
+    case 'verify': await tselVerify(args[0]); break;
+    case 'status': await tselStatus(); break;
+    case 'paket': await tselPaket(); break;
+    case 'detail': await tselDetail(args[0]); break;
+    case 'beli': await tselBeli(args[0], args[1] || 'qris'); break;
+    case 'logout': { try { fs.unlinkSync(TSEL_SESSION_PATH); } catch {} line('Sesi tsel dihapus.'); break; }
+    case '': case 'menu': case 'help':
+      line(C.bold('Modul tsel (Telkomsel)'));
+      line('  nyx tsel login <nomor>    minta OTP');
+      line('  nyx tsel verify <otp>     verifikasi & simpan sesi');
+      line('  nyx tsel status           ringkasan akun');
+      line('  nyx tsel paket            penawaran paket');
+      line('  nyx tsel detail <id>      detail satu paket');
+      line('  nyx tsel beli <id>        beli paket (qris)');
+      line('  nyx tsel logout           hapus sesi');
+      break;
+    default: fail(new Error('Perintah tsel tidak dikenal: ' + command));
+  }
+}
+
 /* ------------------------------------------------------------------ main */
 
 try {
-  switch (cmd) {
+  if (isTsel) await tselMain(cmd, rest);
+  else switch (cmd) {
     case 'login': await doLogin(rest[0]); break;
     case 'verify': await doVerify(rest[0]); break;
     case 'status': await doStatus(); break;

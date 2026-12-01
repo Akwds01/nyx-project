@@ -6,6 +6,7 @@ import path from 'node:path';
 const root = path.dirname(new URL(import.meta.url).pathname);
 const lib = fs.readFileSync(path.join(root, 'lib/bima.mjs'), 'utf8');
 const ui = fs.readFileSync(path.join(root, 'lib/ui.mjs'), 'utf8');
+const tsel = fs.readFileSync(path.join(root, 'lib/tsel.mjs'), 'utf8');
 const brand = fs.readFileSync(path.join(root, 'lib/brand.mjs'), 'utf8');
 const cli = fs.readFileSync(path.join(root, 'cli.mjs'), 'utf8');
 
@@ -15,10 +16,17 @@ const cliBody = cli
   .replace(/^import\s*\{[\s\S]*?\}\s*from\s*'\.\/lib\/bima\.mjs';\n/m, '')
   .replace(/^import\s*\{[\s\S]*?\}\s*from\s*'\.\/lib\/ui\.mjs';\n/m, '')
   .replace(/^import\s*\{[\s\S]*?\}\s*from\s*'\.\/lib\/brand\.mjs';\n/m, '')
-  .replace(/^import\s*\{[^}]*\}\s*from\s*'node:child_process';\n/m, '');
+  .replace(/^import\s*\{[^}]*\}\s*from\s*'node:child_process';\n/m, '')
+  .replace(/^import\s*\{[^}]*\}\s*from\s*'\.\/lib\/tsel\.mjs';\n/m, '')
+  .replace(/^import\s+fs\s+from\s*'node:fs';\n/m, '');
 
 // ui.mjs: buang import & kata kunci export, biarkan jadi fungsi biasa di scope yang sama
 const brandBody = brand.replace(/^export\s+/gm, '');
+const tselBody = tsel
+  .replace(/^import\s+.*?from\s*'node:[^']+';\n/gm, '')
+  .replace(/^export\s+/gm, '')
+  .replace(/\bmsisdn62\b/g, 'tselMsisdn62')      // hindari bentrok dengan modul bima
+  .replace(/^default\s*\{[^}]*\};?\s*$/gm, '');  // sisa `export default` setelah export dibuang
 
 const uiBody = ui
   .replace(/^import\s+readline\s+from\s*'node:readline\/promises';\n/m, '')
@@ -37,6 +45,9 @@ ${lib.replace(/^\/\/ Bima\+ \(Tri \/ IOH\) API client.*\n/, '')}
 
 /* ========================== BRAND =========================== */
 ${brandBody}
+
+/* =========================== TSEL =========================== */
+${tselBody}
 
 /* ============================ UI ============================ */
 ${uiBody}

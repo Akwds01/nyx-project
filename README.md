@@ -11,6 +11,32 @@ nyx bima status          # eksplisit; `nyx status` / `nusa status` juga jalan
 
 Menambah operator baru = menambah satu modul di `lib/` (mis. `lib/tsel.mjs`) lalu daftarkan di dispatch — nama perintah, banner, dan installer tidak perlu diubah.
 
+## Modul tsel (Telkomsel) — baru
+
+Login lewat CIAM (OTP SMS), lalu API `tdw.telkomsel.com` dengan header terenkripsi AES-128-OFB.
+
+```bash
+nyx tsel login 0812xxxxxxx   # kirim OTP
+nyx tsel verify 123456       # simpan sesi di ~/.nyx/tsel-session.json
+nyx tsel status              # pulsa, masa aktif, poin, kuota per bucket
+nyx tsel paket               # penawaran (recommended/v2)
+nyx tsel detail <id>         # detail paket
+nyx tsel beli <id>           # pembelian (QRIS) — BELUM diuji di akun asli
+nyx tsel logout
+```
+
+Status uji per 1 Des 2026, nomor 081225126143:
+
+| Fitur | Status |
+|---|---|
+| Login OTP + OAuth | ✅ jalan |
+| `status` (pulsa Rp0, aktif 21 Des 2026, poin 12.105 Gold, DATA 1.62 GB) | ✅ data asli |
+| `paket` (11 penawaran Super Seru) | ✅ data asli |
+| `detail` | ✅ data asli |
+| `beli` | ⚠️ belum dijalankan (transaksi nyata) |
+
+Perbedaan dengan modul bima: Telkomsel memakai CIAM + token OAuth, bukan JWT + `x-imi-*`; kuota dibagi per *bucket* (DATA/VOICE/SMS/MONETARY), dan poin memakai Telkomsel Poin (bukan BonsTri).
+
 ## Kredit
 
 `nyx about` menampilkan ini di terminal:
